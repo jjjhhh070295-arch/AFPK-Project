@@ -1,0 +1,174 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 디자인 토큰. SPEC §9.0
+   헤드라인·내비·주요 숫자는 네이비, 액션만 블루. 전부 블루로 칠하지 않는다. */
+:root {
+  --navy: #142b50;
+  --blue: #2563eb;
+  --bg: #f5f7fb;
+  --surface: #ffffff;
+  --border: #e5eaf2;
+  --muted: #6b7a90;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--navy);
+  font-feature-settings: "tnum" 0;
+}
+
+/* 키보드 조작 가능성 — 포커스 링을 지우지 않는다. SPEC §9.0 */
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto w-full max-w-shell px-5 sm:px-8;
+  }
+
+  /* 카드: bg-surface, rounded-2xl, border, 그림자는 아주 옅게 */
+  .card {
+    @apply rounded-2xl border border-border bg-surface shadow-card;
+  }
+
+  /* 조밀 카드 — 내부 여백을 줄여 정보가 모여 보이게 한다. (U6)
+     섹션 사이 여백은 화면의 space-y 가 유지하므로 밀도만 올라간다. */
+  .card-tight {
+    @apply card p-4;
+  }
+
+  /* U2 — 핵심 수치 하이라이트. 연한 네이비 배경 박스 */
+  .headline-box {
+    @apply rounded-2xl border border-navy-100 bg-navy-50 px-5 py-4;
+  }
+  .headline-num {
+    @apply num text-[32px] font-semibold leading-none tracking-tight text-navy
+           sm:text-[36px];
+  }
+
+  /* U1 — 선택한 설계안 카드 */
+  .picked {
+    @apply border-2 border-blue bg-blue-50/30;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2
+           text-sm font-semibold transition-colors
+           disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* 주 버튼 — 블루 채움, pill */
+  .btn-primary {
+    @apply btn bg-blue text-white hover:bg-blue-700;
+  }
+
+  /* 보조 버튼 — 흰 배경 + 블루 보더 + 블루 텍스트, pill */
+  .btn-secondary {
+    @apply btn border border-blue bg-surface text-blue hover:bg-blue-50;
+  }
+
+  /* 중립 버튼 — 흰 배경 + 회색 보더 */
+  .btn-ghost {
+    @apply btn border border-border bg-surface text-navy hover:bg-surface-2;
+  }
+
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1
+           text-[11px] font-semibold leading-none;
+  }
+
+  .badge-navy {
+    @apply badge bg-navy-100 text-navy;
+  }
+
+  .badge-blue {
+    @apply badge bg-blue-50 text-blue-700;
+  }
+
+  .badge-caution {
+    @apply badge bg-[#FEF4E6] text-caution;
+  }
+
+  .badge-muted {
+    @apply badge bg-surface-2 text-muted;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-bold uppercase tracking-wide text-blue;
+  }
+
+  /* 라벨 — muted 13px. 금액보다 한 단 낮은 위계를 만든다. (U6) */
+  .label-sm {
+    @apply text-[13px] font-medium leading-snug text-muted;
+  }
+
+  /* 더 작은 보조 라벨. 표 머리글·각주처럼 13px 이 과한 자리에만 쓴다 */
+  .label-xs {
+    @apply text-[11px] font-semibold text-muted;
+  }
+
+  /* 금액 — 네이비 500 weight. 라벨(muted 13px)과 위계가 갈린다. (U6) */
+  .amount {
+    @apply num font-medium text-navy;
+  }
+
+  /* 금액 강조 — 요약 카드의 대표 수치 */
+  .amount-lg {
+    @apply num text-[22px] font-medium leading-none tracking-tight text-navy;
+  }
+
+  .num {
+    @apply tabular-nums;
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-navy
+           placeholder:text-muted/70 focus:border-blue focus:outline-none
+           focus:ring-2 focus:ring-blue/20;
+  }
+
+  /* 표: 모든 차트에 같은 내용을 숫자 표로도 제공한다. SPEC §9.0 */
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .data-table th {
+    @apply border-b border-border px-3 py-2 text-left text-[11px]
+           font-bold uppercase tracking-wide text-muted;
+  }
+  .data-table td {
+    @apply border-b border-border px-3 py-2 align-middle text-navy;
+  }
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+}
+
+/* A4 인쇄 — 리포트 화면용. SPEC §14.2 */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+  }
+  .a4-page {
+    page-break-after: always;
+    box-shadow: none;
+    border: none;
+  }
+  .a4-page:last-child {
+    page-break-after: auto;
+  }
+}

@@ -1,0 +1,30 @@
+node_modules/
+.next/
+out/
+build/
+.DS_Store
+
+# 환경변수 — 실제 키는 절대 커밋하지 않는다 (SPEC §2, DEPLOY D6)
+.env
+.env.*
+!.env.example
+
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+*.log
+
+# PB 대시보드 참조 클론 (SPEC §10 Phase 0) — 별도 경로에 두지만 안전장치로 둔다
+/pb-ref
+
+# 작업 폴더에 함께 있는 문서 파일. 코드 저장소에 올리지 않는다. (DEPLOY §6.2)
+#  - 개인 현금흐름표·입사지원서: 실명과 개인정보가 들어 있다
+#  - 대회 참가작 양식: 주최측 배포물이다
+#  - 기획지시서: 사양은 docs/SPEC.md 에 정리돼 있다
+*.docx
+*.xlsx
+*.hwp
+*.pdf
+
+# KOSIS 원자료
+kosis_data/
