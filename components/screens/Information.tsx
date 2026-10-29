@@ -13,6 +13,7 @@ import {
 import { 연도별소득 } from "../../lib/calc/income";
 import { formatKRW, formatMan, formatPct } from "../../lib/format";
 import { usePlan } from "../PlanContext";
+import AssumptionPanel from "./AssumptionPanel";
 import s from "../preview/preview.module.css";
 import u from "../ui/ui.module.css";
 import Heading from "../ui/Heading";
@@ -49,6 +50,8 @@ export default function Information() {
 
   return (
     <>
+      <AssumptionPanel />
+
       <div className={s.steps}>
         {탭.map((v, i) => (
           <button key={v} type="button" onClick={() => set탭(v)} className={v === 탭상태 ? s.active : ""}>

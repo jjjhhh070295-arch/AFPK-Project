@@ -1,9 +1,8 @@
 "use client";
-import { useState } from "react";
 
 import { 적용규제칩, regulations, v5반영예정 } from "../../lib/data/regulations";
 import { 신생아특례, 신생아특례대환 } from "../../lib/calc/improve";
-import { 노후계산식설명, 노후기준, 노후비교, 적자연도 } from "../../lib/calc/retirement";
+import { 노후계산식설명, 노후기준, 노후비교, 노후시뮬레이션, 적자연도 } from "../../lib/calc/retirement";
 import type { ScenarioKey } from "../../lib/calc/housing";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
 import { usePlan } from "../PlanContext";
@@ -21,14 +20,25 @@ const 선택가능: Exclude<ScenarioKey, "매수">[] = ["전세", "반전세", "
 
 /** 4단계 — 설계안 수립과 제시 */
 export default function Compare() {
-  const { input, housing, cashflow, selected, select, 대환적용, set대환적용 } = usePlan();
-  const [수익률, set수익률] = useState(0.03);
-  const [충격, set충격] = useState(false);
-  const [대환금리, set대환금리] = useState<number>(신생아특례.기본금리);
+  const {
+    input,
+    housing,
+    cashflow,
+    selected,
+    select,
+    대환적용,
+    set대환적용,
+    대환금리,
+    set대환금리,
+    투자수익률,
+    set투자수익률,
+    노후충격,
+    set노후충격,
+  } = usePlan();
 
   const 개선 = 신생아특례대환(input, 대환금리);
-  const 노후 = 노후비교(input, selected, 충격);
-  const 선택노후 = 노후.find((r) => Math.abs(r.수익률 - 수익률) < 1e-9) ?? 노후[1]!;
+  const 노후 = 노후비교(input, selected, 노후충격);
+  const 선택노후 = 노후시뮬레이션(input, selected, 투자수익률, 노후충격);
   const 적자 = 적자연도(input, selected);
 
   return (
@@ -222,23 +232,23 @@ export default function Compare() {
       <section className={s.panel}>
         <Heading tag="RETIREMENT" title="노후 — 수익률 시나리오">
           <label className={u.toggleRow}>
-            <input type="checkbox" checked={충격} onChange={(e) => set충격(e.target.checked)} />
+            <input type="checkbox" checked={노후충격} onChange={(e) => set노후충격(e.target.checked)} />
             은퇴 직전 −20% 충격
           </label>
         </Heading>
 
         <div className={u.slider}>
           <div>
-            <span>가정 수익률</span>
-            <b>{formatPct(수익률, 0)}</b>
+            <span>가정 수익률 — 2단계에서도 바꿀 수 있습니다</span>
+            <b>{formatPct(투자수익률, 2)}</b>
           </div>
           <input
             type="range"
             min={0}
-            max={3}
-            step={1}
-            value={[0, 0.03, 0.05, 0.07].indexOf(수익률)}
-            onChange={(e) => set수익률([0, 0.03, 0.05, 0.07][Number(e.target.value)] ?? 0)}
+            max={0.1}
+            step={0.005}
+            value={투자수익률}
+            onChange={(e) => set투자수익률(Number(e.target.value))}
             aria-label="가정 수익률"
           />
         </div>
@@ -249,14 +259,14 @@ export default function Compare() {
               <tr>
                 <th>수익률</th>
                 <th>은퇴 시점 자산</th>
-                <th>{충격 ? "−20% 충격 후" : "충격 미적용"}</th>
+                <th>{노후충격 ? "−20% 충격 후" : "충격 미적용"}</th>
                 <th>연금 공백 소요액</th>
                 <th>남는 금액</th>
               </tr>
             </thead>
             <tbody>
               {노후.map((r) => (
-                <tr key={r.수익률} style={{ fontWeight: r === 선택노후 ? 700 : undefined }}>
+                <tr key={r.수익률}>
                   <td>{formatPct(r.수익률, 0)}</td>
                   <td>{formatKRW(r.은퇴시점자산)}</td>
                   <td>{formatKRW(r.충격후자산)}</td>
@@ -264,6 +274,13 @@ export default function Compare() {
                   <td className={r.잔여 < 0 ? u.neg : u.pos}>{formatKRW(r.잔여)}</td>
                 </tr>
               ))}
+              <tr style={{ fontWeight: 700, background: "#f7f9fd" }}>
+                <td>{formatPct(투자수익률, 2)} — 선택</td>
+                <td>{formatKRW(선택노후.은퇴시점자산)}</td>
+                <td>{formatKRW(선택노후.충격후자산)}</td>
+                <td>{formatKRW(선택노후.공백소요액)}</td>
+                <td className={선택노후.잔여 < 0 ? u.neg : u.pos}>{formatKRW(선택노후.잔여)}</td>
+              </tr>
             </tbody>
           </table>
         </div>
