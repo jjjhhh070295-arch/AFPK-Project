@@ -107,7 +107,7 @@ function Slider({ f }: { f: 필드 }) {
         onChange={(e) => setInput({ [f.key]: Number(e.target.value) } as Partial<PersonaInput>)}
       />
       {변경됨 && (
-        <small style={{ fontSize: 11, color: "#9a6b1d", fontWeight: 600 }}>
+        <small style={{ fontSize: 11, color: "#90641b", fontWeight: 600 }}>
           엑셀 v4 기본값 {f.fmt(기본)} 에서 변경됨
         </small>
       )}
@@ -157,7 +157,7 @@ function RateSlider({
         onChange={(e) => onChange(Number(e.target.value))}
       />
       {변경됨 && (
-        <small style={{ fontSize: 11, color: "#9a6b1d", fontWeight: 600 }}>
+        <small style={{ fontSize: 11, color: "#90641b", fontWeight: 600 }}>
           기본값 {formatPct(기본값, 2)} 에서 변경됨
         </small>
       )}

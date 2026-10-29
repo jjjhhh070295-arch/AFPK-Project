@@ -1,0 +1,115 @@
+/*
+ * 인쇄 / PDF 저장 스타일 (6단계 리포트 기준).
+ * 사이드바·stepper·조작 버튼을 숨기고 A4 한 장 폭에 맞춘다.
+ */
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 13mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    font-size: 10.5pt;
+  }
+
+  /* 조작용 요소는 인쇄하지 않는다 */
+  [data-print="hide"],
+  [class*="sidebar"],
+  [class*="stepper"],
+  [class*="topbar"],
+  [class*="tipBody"],
+  [class*="chartToggle"],
+  [class*="slider"],
+  [class*="toggleRow"],
+  button {
+    display: none !important;
+  }
+
+  /* 본문은 전체 폭을 쓰고, 화면용 100vh 높이는 없앤다 (빈 페이지 방지) */
+  [class*="app"],
+  [class*="body"],
+  [class*="content"],
+  [class*="view"] {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  [class*="body"] {
+    margin-left: 0 !important;
+  }
+  [class*="content"] {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  /* 패널 테두리는 얇게, 그림자는 제거 */
+  [class*="panel"],
+  [class*="report"] {
+    box-shadow: none !important;
+    border: 1px solid #d8dfea !important;
+    border-radius: 6px !important;
+    padding: 12px 14px !important;
+    margin-bottom: 10px !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* 리포트 본문은 페이지 넘김을 허용한다 */
+  [class*="report"] {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+  [class*="report"] > section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* 표는 가로 스크롤 대신 전부 보이게 */
+  [class*="scrollTable"],
+  [class*="table"] {
+    overflow: visible !important;
+  }
+  [class*="scrollTable"] table {
+    min-width: 0 !important;
+    font-size: 8pt;
+  }
+  table {
+    break-inside: auto;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* 링크는 주소를 함께 찍는다 */
+  [class*="footnotes"] a::after {
+    content: " (" attr(href) ")";
+    font-size: 7.5pt;
+    color: #6c7c91;
+    word-break: break-all;
+  }
+
+  /* 차트는 축소해 한 페이지에 */
+  [class*="chartBox"] {
+    height: 200px !important;
+    break-inside: avoid;
+  }
+
+  /* 화면 안내용 문구와 단계 제목 보조 설명은 인쇄하지 않는다 */
+  [class*="title"] > span[class*="persona"],
+  [class*="footer"] {
+    display: none !important;
+  }
+}

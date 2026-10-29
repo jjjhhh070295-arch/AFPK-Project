@@ -379,7 +379,7 @@ export default function Information() {
                 {c.항목}
                 <InfoTip label={c.이유} />
               </span>
-              <small style={{ color: "#a3adbd", fontSize: 10.5 }}>{c.id}</small>
+              <small style={{ color: "#6e7580", fontSize: 10.5 }}>{c.id}</small>
             </label>
           ))}
         </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "../components/ui/print.css";
 
 export const metadata: Metadata = {
   title: "라이프플랜 AI",

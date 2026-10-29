@@ -21,7 +21,7 @@
   padding: 10px 12px;
   border-radius: 9px;
   text-align: left;
-  color: #6c7c91;
+  color:#606e81;
   font-size: 12.5px;
   font-weight: 600;
   transition: background 0.2s;
@@ -38,7 +38,7 @@
   place-items: center;
   border-radius: 50%;
   background: #eef2f8;
-  color: #8d98a9;
+  color:#6d7582;
   font-size: 11px;
   font-weight: 700;
 }
@@ -51,7 +51,7 @@
 .step small {
   font-size: 9px;
   letter-spacing: 0.8px;
-  color: #a3adbd;
+  color:#6e7580;
   font-weight: 600;
 }
 .stepCurrent {
@@ -63,11 +63,11 @@
   color: #fff;
 }
 .stepCurrent small {
-  color: #7f9fe0;
+  color:#576d99;
 }
 .stepDone b {
   background: #d9e4f8;
-  color: #3f6ec9;
+  color:#3b67bd;
 }
 
 /* --- 수치 옆 ⓘ 툴팁 --- */
@@ -83,7 +83,7 @@
   height: 15px;
   border-radius: 50%;
   border: 1px solid #c9d4e4;
-  color: #8d98a9;
+  color:#6d7582;
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
@@ -159,19 +159,19 @@
 }
 .s확정 {
   background: #e4f2ea;
-  color: #2f7d58;
+  color:#2d7854;
 }
 .s공식 {
   background: #e7edf8;
-  color: #3f6ec9;
+  color:#3b67bd;
 }
 .s통계 {
   background: #e7edf8;
-  color: #3f6ec9;
+  color:#3b67bd;
 }
 .s가정 {
   background: #fdf1dd;
-  color: #9a6b1d;
+  color:#90641b;
 }
 .s확인필요 {
   background: #fbe6e6;
@@ -179,7 +179,7 @@
 }
 .s미확정 {
   background: #fdf1dd;
-  color: #9a6b1d;
+  color:#90641b;
 }
 .s설계중 {
   background: #ece7f8;
@@ -196,7 +196,7 @@
   padding: 3px 7px;
   border-radius: 5px;
   background: #fdf1dd;
-  color: #9a6b1d;
+  color:#90641b;
   white-space: nowrap;
 }
 
@@ -210,7 +210,7 @@
   border-radius: 10px;
   padding: 13px 15px;
   margin-top: 20px;
-  color: #6c7c91;
+  color:#606e81;
   font-size: 11.5px;
   line-height: 1.65;
 }
@@ -227,7 +227,7 @@
   flex-direction: column;
   gap: 9px;
   font-size: 11.5px;
-  color: #6c7c91;
+  color:#606e81;
   line-height: 1.6;
 }
 .footnotes li {
@@ -236,23 +236,25 @@
 }
 .footnotes b {
   flex: none;
-  color: #8d98a9;
+  color:#6d7582;
   font-weight: 700;
   font-size: 10.5px;
   padding-top: 1px;
 }
 .footnotes a {
-  color: #4a76d4;
-  text-decoration: none;
+  color: #4771cc;
+  /* 색만으로 링크를 구분하지 않는다 (WCAG 1.4.1) */
+  text-decoration: underline;
+  text-underline-offset: 2px;
   word-break: break-all;
 }
 .footnotes a:hover {
-  text-decoration: underline;
+  color: #2c51a4;
 }
 
 /* --- 수치 강조 --- */
 .pos {
-  color: #2f7d58;
+  color:#2d7854;
 }
 .neg {
   color: #c04949;
@@ -270,7 +272,7 @@
   gap: 14px;
   margin: 14px 0 2px;
   font-size: 11.5px;
-  color: #6c7c91;
+  color:#606e81;
 }
 .chartLegend span {
   display: inline-flex;
@@ -293,7 +295,7 @@
 .chartToggle button {
   font-size: 11.5px;
   font-weight: 600;
-  color: #6c7c91;
+  color:#606e81;
   padding: 6px 13px;
   border-radius: 6px;
 }
@@ -401,7 +403,7 @@
   cursor: pointer;
   font-size: 12.5px;
   font-weight: 700;
-  color: #4a76d4;
+  color:#4771cc;
   padding: 12px 0;
   list-style: none;
   display: flex;
@@ -447,7 +449,7 @@
   color: #4b5d78;
 }
 .scrollTable thead th {
-  color: #8d98a9;
+  color:#6d7582;
   font-size: 10px;
   letter-spacing: 0.6px;
   font-weight: 700;

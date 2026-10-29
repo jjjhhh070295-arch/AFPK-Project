@@ -96,7 +96,7 @@ export default function Chat() {
                 borderRadius: 8,
                 border: "1px solid #e3e9f2",
                 background: q.id === 열린질문 ? "#edf3ff" : "#fff",
-                color: q.id === 열린질문 ? "#285bd3" : "#6c7c91",
+                color: q.id === 열린질문 ? "#285bd3" : "#606e81",
               }}
             >
               {q.질문}

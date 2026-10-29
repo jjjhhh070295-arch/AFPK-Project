@@ -75,10 +75,10 @@ export const tabs = steps.map((s) => s.이름);
 
 /** 시나리오 막대·라인 색 — 화면 전체에서 같은 색을 쓴다. */
 export const scenarioColors: Record<string, string> = {
-  전세: "#8197bb",
+  전세: "#647591",
   반전세: "#3269ed",
-  월세: "#63a8a3",
-  매수: "#c6a179",
+  월세: "#4a7d79",
+  매수: "#8a7054",
 };
 
 export const scenarioTags: Record<string, string> = {
