@@ -1,172 +1,262 @@
+"use client";
+import { 현실성점검 } from "../../lib/data/checklist";
+import { 동일조건평균연봉 } from "../../lib/data/tables";
+import { 생활비합계 } from "../../lib/data/tables";
+import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
+import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
+import u from "../ui/ui.module.css";
 import Icon from "../ui/Icon";
 import Heading from "../ui/Heading";
-import { plans } from "./previewData";
+import InfoTip from "../ui/InfoTip";
+import Disclaimer from "../ui/Disclaimer";
+import { scenarioColors } from "./previewData";
 
-const metrics: [string, string, string, string][] = [
-  ["현재 금융자산", "1억 4,200", "만원", "예금·투자·청약·공제회 합계"],
-  ["주거 투입 가능 자기자금", "1억 1,746", "만원", "결혼 시점 · 첨부 자료 예시"],
-  ["결혼 후 월 생활비", "359", "만원", "2027년 · 주거비·자녀비 제외"],
-  ["희망 주택 가격", "14", "억원", "희망 지역·면적 추가 확인"],
-];
-
-const timeline: [string, string, string][] = [
-  ["2027.04", "결혼 & 신혼집", "결혼 비용 5,000만원"],
-  ["2028", "첫째 출산", "육아휴직 12개월 가정"],
-  ["2030", "둘째 출산", "소득·양육비 변화 점검"],
-  ["2036", "10년 후 우리", "주거·자산 계획 재점검"],
-];
-
-const checks = [
-  "희망 주거 지역과 면적",
-  "남편 퇴직연금 DB·DC 유형",
-  "보험 계약과 차량 할부",
-  "출산 시점과 육아휴직 계획",
-];
-
+/** 3단계 — 재무상태 분석과 평가 */
 export default function Dashboard({ go }: { go: (n: number) => void }) {
+  const { input, equity, housing, cashflow } = usePlan();
+
+  const 최대금액 = Math.max(...equity.항목.map((r) => Math.abs(r.금액)));
+  const 주거비최대 = Math.max(...Object.values(housing).map((h) => h.월주거비합계));
+  const 평균연봉 = 동일조건평균연봉["100-299인"];
+
+  const 지표: { 라벨: string; 값: string; 단위: string; 설명: string; tip?: React.ReactNode }[] = [
+    {
+      라벨: "현재 금융자산",
+      값: formatKRW(equity.현재금융자산, { 단위생략: true }),
+      단위: " 원",
+      설명: "예금·투자·청약·공제회 합계",
+    },
+    {
+      라벨: "주거 투입 가능 자기자금",
+      값: formatKRW(equity.합계, { 단위생략: true }),
+      단위: " 원",
+      설명: `결혼 비용과 비상자금을 뺀 금액`,
+      tip: (
+        <InfoTip
+          label="아래 워터폴의 합계입니다."
+          formula="예금 + 투자 + 결혼 전 저축 − 결혼비용 + 축의금 − 비상자금 + 양가증여"
+          cell="주거·조달!B13"
+        />
+      ),
+    },
+    {
+      라벨: "결혼 후 월 생활비",
+      값: formatMan(생활비합계, 0).replace("만 원", ""),
+      단위: "만 원",
+      설명: `${input.시작연도}년 · 주거비·자녀비 제외`,
+    },
+    {
+      라벨: "희망 주택 가격",
+      값: formatEok(input.희망매매가).replace("억 원", ""),
+      단위: "억 원",
+      설명: "희망 지역·면적 추가 확인",
+    },
+  ];
+
   return (
     <>
-      <section className={s.hero}>
+      {/* 핵심 진단 배너 */}
+      <div className={u.banner}>
+        <span>!</span>
         <div>
-          <span className={s.heroTag}>OUR NEXT CHAPTER</span>
-          <h2>
-            둘의 시작을,
-            <br />
-            하나의 계획으로.
-          </h2>
+          <h3>
+            {formatEok(input.희망매매가)} 매수는 자기자금 약 {formatEok(housing.매수.미해결부족분)}이 부족합니다
+          </h3>
           <p>
-            결혼부터 첫 집, 그리고 자녀 계획까지.
-            <br />
-            우리의 내일에 맞는 재무계획을 그려보세요.
+            취득세를 포함한 총필요액 {formatKRW(housing.매수.필요액)} 가운데 규정상 받을 수 있는 주담대는{" "}
+            {formatKRW(housing.매수.주대출실행액)}이고, 자기자금 {formatKRW(equity.합계)}을 넣어도{" "}
+            {formatKRW(housing.매수.미해결부족분)}이 비는 구조입니다. 10년 현금흐름으로도 해소되지 않아{" "}
+            <b>반전세·월세가 현실적인 안</b>입니다.
           </p>
-          <button onClick={() => go(3)}>
-            주거안 비교하기 <Icon kind={8} size={17} />
-          </button>
         </div>
-        <div className={s.art} aria-hidden="true">
-          <div className={s.orbit} />
-          <div className={s.houseCard}>
-            <span>우리의 첫 집</span>
-            <Icon kind={3} size={77} />
-            <small>HOME, TOGETHER</small>
-          </div>
-          <div className={s.floatOne}>
-            <i />
-            결혼까지 <b>6개월</b>
-          </div>
-          <div className={s.floatTwo}>
-            <Icon kind={7} />두 사람의 미래 계획
-          </div>
-        </div>
-      </section>
+      </div>
 
       <section className={s.metrics}>
-        {metrics.map(([label, value, unit, note], i) => (
-          <article className={s.metric} key={label}>
+        {지표.map((m, i) => (
+          <article className={s.metric} key={m.라벨}>
             <div>
-              {label}
+              {m.라벨}
+              {m.tip}
               <span>0{i + 1}</span>
             </div>
             <strong>
-              {value}
-              <small>{unit}</small>
+              {m.값}
+              <small>{m.단위}</small>
             </strong>
-            <p>{note}</p>
+            <p>{m.설명}</p>
           </article>
         ))}
       </section>
 
-      <div className={s.grid}>
-        <section className={s.panel}>
-          <Heading tag="LIFE TIMELINE" title="앞으로의 중요한 순간들">
-            <span className={s.muted}>페르소나 계획</span>
-          </Heading>
-          <div className={s.timeline}>
-            {timeline.map(([date, title, desc], i) => (
-              <div key={date}>
-                <span className={s.timeIcon}>
-                  <Icon kind={i === 0 ? 3 : i === 3 ? 6 : 7} />
+      {/* 자기자금 워터폴 */}
+      <section className={s.panel}>
+        <Heading tag="EQUITY WATERFALL" title="결혼 시점 자기자금은 어떻게 만들어지나">
+          <span className={s.muted}>주거·조달 시트 B4:B13</span>
+        </Heading>
+        <div className={u.waterfall}>
+          {equity.항목.map((r) => {
+            const 음수 = r.금액 < 0;
+            return (
+              <div className={u.wfRow} key={r.항목}>
+                <span className={u.wfLabel}>
+                  {음수 ? "− " : "+ "}
+                  {r.항목}
+                  {r.설명 && <InfoTip label={r.설명} />}
                 </span>
-                <time>{date}</time>
-                <b>{title}</b>
-                <small>{desc}</small>
+                <span className={u.wfBar}>
+                  <i
+                    style={{
+                      width: `${(Math.abs(r.금액) / 최대금액) * 100}%`,
+                      left: 음수 ? undefined : 0,
+                      right: 음수 ? 0 : undefined,
+                      background: 음수 ? "#e0b3b3" : "#9fb6e0",
+                    }}
+                  />
+                </span>
+                <span className={`${u.wfAmount} ${음수 ? u.neg : u.pos}`}>{formatKRW(r.금액)}</span>
+              </div>
+            );
+          })}
+          <div className={u.wfTotal}>
+            <b>주거 투입 가능 자기자금</b>
+            <span />
+            <b>{formatKRW(equity.합계)}</b>
+          </div>
+        </div>
+      </section>
+
+      <div className={s.grid}>
+        {/* 소득 위치 */}
+        <section className={s.panel}>
+          <Heading tag="INCOME POSITION" title="남편 연봉은 또래 어디쯤일까" />
+          <div className={s.chartCaption}>
+            <span>대졸 · 남 · 30~34세 기준</span>
+            <span>KOSIS 2025</span>
+          </div>
+          <div className={s.bars}>
+            {(
+              [
+                ["이 고객", input.남편세전연봉, "#3269ed"],
+                ["30~99인 평균", 동일조건평균연봉["30-99인"], "#b9c7de"],
+                ["100~299인 평균", 평균연봉, "#8197bb"],
+                ["500인 이상 평균", 동일조건평균연봉["500인이상"], "#c6a179"],
+              ] as [string, number, string][]
+            ).map(([라벨, 값, 색]) => (
+              <div key={라벨}>
+                <b>{라벨}</b>
+                <div>
+                  <span
+                    style={{
+                      width: `${(값 / 동일조건평균연봉["500인이상"]) * 100}%`,
+                      background: 색,
+                    }}
+                  />
+                </div>
+                <strong>{formatKRW(값)}</strong>
               </div>
             ))}
           </div>
-          <p className={s.note}>출산 시점과 육아휴직 기간은 상담에서 확인할 가정입니다.</p>
-        </section>
-
-        <section className={`${s.panel} ${s.aiCard}`}>
-          <span className={s.aiLabel}>
-            <Icon kind={6} /> LIFEPLAN AI
-          </span>
-          <h2>
-            좋은 계획은
-            <br />
-            좋은 질문에서 시작해요.
-          </h2>
-          <p>
-            첫 집을 선택할 때 두 분이
-            <br />
-            가장 중요하게 생각하는 것은 무엇인가요?
+          <p className={s.note}>
+            같은 조건 100~299인 평균 {formatKRW(평균연봉)}의 <b>{formatPct(input.남편세전연봉 / 평균연봉)}</b>{" "}
+            수준입니다. 회사 규모가 다르면 임금 곡선을 바꿔야 해 확인이 필요합니다.
           </p>
-          <div className={s.chips}>
-            <span>월 부담</span>
-            <span>주거 안정</span>
-            <span>미래 자산</span>
-          </div>
-          <button className={s.link} onClick={() => go(2)}>
-            상담 화면 보기 <Icon kind={8} size={16} />
-          </button>
         </section>
-      </div>
 
-      <div className={s.grid}>
+        {/* 주거안 월 부담 */}
         <section className={s.panel}>
-          <Heading tag="HOUSING PLAN" title="첫 집, 네 가지 선택지">
+          <Heading tag="HOUSING BURDEN" title="주거안별 결혼 첫해 월 부담">
             <button onClick={() => go(3)} className={s.link}>
               전체 비교 <Icon kind={8} size={16} />
             </button>
           </Heading>
           <div className={s.chartCaption}>
-            <span>결혼 첫해 월 주거비·상환액</span>
-            <span>단위: 만원 / 월</span>
+            <span>월 주거비·상환액</span>
+            <span>단위: 만 원 / 월</span>
           </div>
           <div className={s.bars}>
-            {plans.map((p) => (
-              <div key={p.name}>
-                <b>{p.name}</b>
+            {Object.values(housing).map((h) => (
+              <div key={h.key}>
+                <b>{h.key}</b>
                 <div>
-                  <span style={{ width: p.width, background: p.color }} />
+                  <span
+                    style={{
+                      width: `${(h.월주거비합계 / 주거비최대) * 100}%`,
+                      background: scenarioColors[h.key],
+                    }}
+                  />
                 </div>
-                <strong>{p.price}</strong>
+                <strong>{(h.월주거비합계 / 10_000).toFixed(1)}</strong>
               </div>
             ))}
           </div>
           <p className={s.note}>
-            첨부 현금흐름표의 정적 예시값입니다. 매수안은 부족 자금이 해소되지 않은 상태입니다.
+            세후 월소득 대비 전세 {formatPct(housing.전세.세후월소득대비)} · 반전세{" "}
+            {formatPct(housing.반전세.세후월소득대비)} · 월세 {formatPct(housing.월세.세후월소득대비)} · 매수{" "}
+            {formatPct(housing.매수.세후월소득대비)}
           </p>
         </section>
-
-        <section className={s.panel}>
-          <Heading tag="NEXT CHECK" title="상담 전 확인할 것">
-            <span className={s.badge}>4</span>
-          </Heading>
-          <div className={s.checks}>
-            {checks.map((v) => (
-              <div key={v}>
-                <i />
-                <span>{v}</span>
-                <small>확인 필요</small>
-              </div>
-            ))}
-          </div>
-          <button className={s.link} onClick={() => go(1)}>
-            재무정보 확인하기 <Icon kind={8} size={16} />
-          </button>
-        </section>
       </div>
+
+      {/* 현실성 점검표 */}
+      <section className={s.panel}>
+        <Heading tag="REALITY CHECK" title="현실성 점검">
+          <span className={s.badge}>{현실성점검.length}건</span>
+        </Heading>
+        <div className={s.table}>
+          <table>
+            <thead>
+              <tr>
+                <th>항목</th>
+                <th>판단</th>
+                <th>근거</th>
+              </tr>
+            </thead>
+            <tbody>
+              {현실성점검.map((r) => (
+                <tr key={r.항목}>
+                  <td>{r.항목}</td>
+                  <td className={r.판단 === "비현실적" ? u.neg : undefined}>
+                    <b>{r.판단}</b>
+                  </td>
+                  <td>{r.근거}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* 10년 요약 */}
+      <section className={s.panel}>
+        <Heading tag="10-YEAR SUMMARY" title="주거안별 10년 결과 미리보기">
+          <button onClick={() => go(3)} className={s.link}>
+            설계안 고르기 <Icon kind={8} size={16} />
+          </button>
+        </Heading>
+        <div className={s.three}>
+          {(["전세", "반전세", "월세"] as const).map((k) => {
+            const sc = cashflow.시나리오[k];
+            return (
+              <div key={k}>
+                <span className={s.eyebrow} style={{ color: scenarioColors[k] }}>
+                  {k}
+                </span>
+                <h3 className={sc.최저월여유 < 0 ? u.neg : u.pos}>{formatMan(sc.최저월여유)}</h3>
+                <p>
+                  {sc.최저연도}년 최저 월 여유 · 10년 누적 {formatKRW(sc.최종누적여유)}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+        <p className={s.note}>
+          세 안 모두 {cashflow.시나리오.반전세.최저연도}년이 가장 빠듯합니다. 아내 육아휴직과 두 자녀 양육비가
+          겹치는 해입니다.
+        </p>
+      </section>
+
+      <Disclaimer />
     </>
   );
 }

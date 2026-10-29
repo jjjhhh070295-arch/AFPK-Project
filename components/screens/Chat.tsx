@@ -1,76 +1,150 @@
+"use client";
+import { useState } from "react";
+
+import { persona } from "../../lib/data/persona";
+import { 상담범위 } from "../../lib/data/checklist";
+import { ruleBasedAdvisor } from "../../lib/advisor";
+import { formatKRW } from "../../lib/format";
+import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
+import u from "../ui/ui.module.css";
 import Icon from "../ui/Icon";
-import Button from "../ui/Button";
 import Heading from "../ui/Heading";
+import InfoTip from "../ui/InfoTip";
+import { SourceList } from "../ui/Disclaimer";
 
-const context: [string, string][] = [
-  ["상담 목표", "신혼집과 출산 계획"],
-  ["결혼까지", "6개월"],
-  ["예정 결혼 비용", "5,000만원"],
-  ["비상자금 유보", "1,000만원"],
-  ["양가 증여", "3,000만원"],
-];
-
+/** 1단계 — 고객과의 관계 정립 */
 export default function Chat() {
+  const { input, equity } = usePlan();
+  const 질문들 = ruleBasedAdvisor.질문목록();
+  const [열린질문, set열린질문] = useState<string>(질문들[0]?.id ?? "");
+
+  const 답 = ruleBasedAdvisor.답하기(열린질문, input);
+  const 인용출처 = Array.from(new Set(질문들.flatMap((q) => q.answer(input).출처)));
+
   return (
-    <div className={s.chatGrid}>
-      <section className={`${s.panel} ${s.chat}`}>
-        <Heading tag="AI CONSULTATION" title="함께 그리는 재무계획">
-          <span className={s.badge}>예시 대화</span>
+    <>
+      <div className={s.grid}>
+        <section className={s.panel}>
+          <Heading tag="CLIENT PROFILE" title="고객 개요">
+            <span className={s.badge}>LP-2026-0004</span>
+          </Heading>
+          <div className={s.profileIcon}>
+            <Icon kind={7} size={29} />
+          </div>
+          <h3>{persona.고객명} · 결혼을 준비하는 맞벌이 커플</h3>
+          <p className={s.muted}>
+            남편 {input.남편나이}세 사기업 사무직 5년차 · 아내 {input.아내나이}세 교사 {input.아내호봉2026}호봉
+          </p>
+          {(
+            [
+              ["결혼 예정", `${input.시작연도}년 4월 (${input.결혼까지개월}개월 뒤)`],
+              ["유입 경로", 상담범위.유입경로],
+              ["예정 결혼 비용", formatKRW(input.결혼비용)],
+              ["주거 투입 가능 자기자금", formatKRW(equity.합계)],
+              ["기준일", persona.기준일],
+            ] as [string, string][]
+          ).map(([k, v]) => (
+            <div className={s.detail} key={k}>
+              <span>{k}</span>
+              <b>{v}</b>
+            </div>
+          ))}
+        </section>
+
+        <section className={s.panel}>
+          <Heading tag="SCOPE" title="상담 범위와 원칙" />
+          <div className={s.checks}>
+            {상담범위.범위.map((v) => (
+              <div key={v}>
+                <i />
+                <span>{v}</span>
+                <small>상담 범위</small>
+              </div>
+            ))}
+          </div>
+          <p className={s.note} style={{ marginTop: 14 }}>
+            <b>범위 밖</b> — {상담범위.범위밖.join(" · ")}
+          </p>
+          <div className={s.soft}>
+            개인정보 원칙
+            <br />
+            <b>{상담범위.개인정보}</b>
+          </div>
+        </section>
+      </div>
+
+      <section className={s.panel}>
+        <Heading tag="AI CONSULTATION" title="자주 나오는 질문에 답해 드려요">
+          <span className={s.badge}>규칙 기반 · {질문들.length}문항</span>
         </Heading>
-        <div className={s.chatDate}>상담 시작 · 결혼과 주거 계획</div>
-        <div className={s.userMessage}>
-          6개월 뒤 결혼을 앞두고 있어요. 집도 마련하고 아이도 둘 낳고 싶은데, 어떤 순서로 준비하면 좋을까요?
+        <p className={s.note} style={{ marginBottom: 16 }}>
+          답변 수치는 모두 계산 엔진에서 가져옵니다. 이 화면은 실제 AI 모델을 호출하지 않습니다.
+        </p>
+
+        <div className={s.chips} style={{ marginBottom: 18 }}>
+          {질문들.map((q) => (
+            <button
+              key={q.id}
+              type="button"
+              onClick={() => set열린질문(q.id)}
+              className={q.id === 열린질문 ? u.on : ""}
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                padding: "8px 13px",
+                borderRadius: 8,
+                border: "1px solid #e3e9f2",
+                background: q.id === 열린질문 ? "#edf3ff" : "#fff",
+                color: q.id === 열린질문 ? "#285bd3" : "#6c7c91",
+              }}
+            >
+              {q.질문}
+            </button>
+          ))}
         </div>
-        <div className={s.aiMessage}>
-          <span className={s.aiLabel}>
-            <Icon kind={6} /> 라이프플랜 AI
-          </span>
-          <p>
-            두 분의 결혼과 새 출발을 함께 준비해볼게요. 먼저 결혼 비용과 비상자금을 구분하고, 주거 방식별 월 부담을
-            비교하는 흐름으로 상담을 진행합니다.
-          </p>
-          <p>
-            원하시는 집을 고를 때 <b>꼭 유지하고 싶은 조건</b>이 있나요?
-          </p>
-          <div className={s.chips}>
-            <span>출퇴근 거리</span>
-            <span>희망 지역</span>
-            <span>집의 크기</span>
-          </div>
-        </div>
-        <div className={s.composer}>
-          <textarea
-            readOnly
-            aria-label="상담 메시지 미리보기"
-            placeholder="궁금한 점이나 두 분의 계획을 이야기해주세요."
-          />
-          <div>
-            <span>예시 화면 · 메시지는 전송되지 않습니다</span>
-            <Button primary>↑</Button>
-          </div>
-        </div>
+
+        {답 && (
+          <>
+            <div className={s.userMessage}>{질문들.find((q) => q.id === 열린질문)?.질문}</div>
+            <div className={s.aiMessage}>
+              <span className={s.aiLabel}>
+                <Icon kind={6} /> 라이프플랜 AI
+              </span>
+              {답.본문.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+              <div className={s.chips}>
+                {답.근거.map((g) => (
+                  <span key={g.라벨}>
+                    {g.라벨} <b>{g.값}</b>
+                  </span>
+                ))}
+              </div>
+              {답.출처.length > 0 && (
+                <p className={s.note} style={{ marginTop: 12 }}>
+                  근거 출처 {답.출처.map((id) => `[${id}]`).join(" ")}
+                  <InfoTip label="아래 출처 목록에서 전체 주소를 확인할 수 있습니다." sources={답.출처} />
+                </p>
+              )}
+            </div>
+          </>
+        )}
       </section>
 
-      <aside className={s.panel}>
-        <Heading tag="YOUR CONTEXT" title="현재 상담 정보" />
-        <div className={s.profileIcon}>
-          <Icon kind={7} size={29} />
-        </div>
-        <h3>결혼을 준비하는 맞벌이 커플</h3>
-        <p className={s.muted}>32세 직장인 · 31세 교사</p>
-        {context.map(([k, v]) => (
-          <div className={s.detail} key={k}>
-            <span>{k}</span>
-            <b>{v}</b>
-          </div>
-        ))}
-        <div className={s.soft}>
-          다음 질문
-          <br />
-          <b>출산 후 육아휴직은 어떻게 계획하고 계신가요?</b>
-        </div>
-      </aside>
-    </div>
+      <section className={s.panel}>
+        <Heading tag="NEXT" title="다음 단계로" />
+        <p className={s.note}>
+          상담 범위를 맞췄으니 2단계에서 소득·자산·생활비 자료를 정리합니다. 현재 부부 금융자산은{" "}
+          <b>{formatKRW(equity.현재금융자산)}</b>이고, 항목별 내역과 아직 확인이 필요한 12가지는 2단계 화면에
+          있습니다.
+        </p>
+      </section>
+
+      <section className={s.panel}>
+        <Heading tag="SOURCES" title="이 화면이 인용한 출처" />
+        <SourceList ids={인용출처} />
+      </section>
+    </>
   );
 }
