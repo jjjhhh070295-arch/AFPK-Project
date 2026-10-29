@@ -121,7 +121,52 @@ n           = 남편 은퇴 나이(60세) − 2036년 남편 나이
 
 대환 후 이자 = 대환액 × 특례금리 + (기존 대출 − 대환액) × 기존 전세대출금리(4.35%)
 
-## 6. 표현 원칙 (PDF 5쪽)
+## 6. 배포 전 점검 (Phase 6)
+
+2026-10-29 기준, 프로덕션 빌드(`npm run build` → `npm start`)로 확인했다.
+
+| 항목 | 결과 |
+|---|---|
+| `npm run lint` | 통과 (경고 0) |
+| `npm run typecheck` | 통과 |
+| `npm test` | 64개 전부 통과 |
+| `npm run build` | 통과 · `/` 223 kB First Load JS · 전 페이지 정적 프리렌더 |
+| 콘솔 에러 | 0건 (favicon 404 는 `app/icon.svg` 추가로 해소) |
+| 접근성 (axe-core WCAG 2 A/AA) | 6개 화면 **위반 0건** |
+| 가로 넘침 | 데스크톱 1440px·모바일 390px 모두 0px |
+| 키보드 | 탭 스톱 27개 전부 포커스 링 표시, 툴팁도 포커스로 열림 |
+| 인쇄 | A4 6쪽, 사이드바·stepper·버튼 숨김 확인 |
+| 개인정보 | 실명·주민번호·계좌번호·이메일·API 키 패턴 검색 결과 0건 |
+| 원본 파일 미포함 | `.gitignore` 에 `*.xlsx`, `*.xlsm`, `*.docx`, `*.pdf`, `.env*` 추가. 추적 파일 53개 중 해당 없음 |
+| `vercel.json` | **불필요**. 정적 프리렌더뿐이고 환경변수·리라이트가 없다 |
+| 보안 헤더 | `next.config.mjs` 의 5개 헤더가 응답에 실리는 것을 확인 (X-Robots-Tag, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy) |
+
+### 접근성 수정 내역
+
+초기 상태에서 axe-core 가 **색 대비 위반 58개 조합**(전경색 54종)과 **link-in-text-block 6건**을 보고했다.
+기존 디자인 시안의 흐린 회색 팔레트가 원인이다.
+
+- 전경색 54종을 각자 쓰이는 배경에서 WCAG AA(본문 4.5:1, 큰 글씨 3:1)를 넘도록 어둡게 조정했다.
+  `color:` 선언만 바꿔 테두리·배경색은 그대로 두었다.
+- 시나리오 색 3종도 함께 조정했다 (전세 `#8197bb`→`#647591`, 월세 `#63a8a3`→`#4a7d79`,
+  매수 `#c6a179`→`#8a7054`). 차트 선·막대와 텍스트가 같은 색을 쓰기 때문이다.
+- 출처 링크는 색만으로 구분하지 않도록 밑줄을 항상 표시한다 (WCAG 1.4.1).
+
+### 남은 이슈 — 판단 필요
+
+`npm audit` 에 **11건**(critical 3 · high 5 · moderate 3)이 남아 있다. **전부 메이저 업그레이드가 필요해
+이번 작업 범위에서 처리하지 않았다.** SPEC 은 패키지 추가를 recharts·vitest 로 제한하고 있고,
+프레임워크 메이저 업그레이드는 Phase 계획에 없다.
+
+| 패키지 | 심각도 | 필요한 조치 | 배포 영향 |
+|---|---|---|---|
+| next, postcss | critical / high | `next@16` (major) | **있음** — 배포되는 코드 |
+| eslint-config-next, @next/eslint-plugin-next, glob | high | `eslint-config-next@16` (major) | 없음 (devDependency) |
+| vitest, tinypool, vite, vite-node, esbuild, @vitest/mocker | critical ~ moderate | `vitest@5` (major) | 없음 (devDependency) |
+
+Next 14 → 16 은 App Router 동작이 바뀔 수 있어 별도 작업으로 다루길 권한다.
+
+## 7. 표현 원칙 (PDF 5쪽)
 
 대출 관련 화면 하단에 아래 문구를 고정한다 (`lib/data/sources.ts` 의 `대출고지문구`).
 
