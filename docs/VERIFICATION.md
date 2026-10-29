@@ -152,19 +152,51 @@ n           = 남편 은퇴 나이(60세) − 2036년 남편 나이
   매수 `#c6a179`→`#8a7054`). 차트 선·막대와 텍스트가 같은 색을 쓰기 때문이다.
 - 출처 링크는 색만으로 구분하지 않도록 밑줄을 항상 표시한다 (WCAG 1.4.1).
 
+### 의존성 취약점 — 메이저 없이 줄인 내역
+
+초기 `npm audit` 은 **11건**(critical 3 · high 5 · moderate 3)이었다.
+메이저 업그레이드 없이 `overrides` 로 고정된 전이 의존성만 올려 **7건**(critical 3 · high 1 · moderate 3)으로 줄였다.
+
+```jsonc
+"overrides": {
+  "postcss": "$postcss",   // next 14.2.35 가 8.4.31 로 못박은 중첩 사본을 직접 의존성(8.5.32)에 맞춘다
+  "glob": "^10.5.0"        // 10.3.10 → 10.5.0, 같은 메이저 안의 마이너 상승
+}
+```
+
+`$postcss` 는 직접 의존성 `devDependencies.postcss` 의 범위를 그대로 쓰라는 npm 문법이다.
+이를 위해 `postcss` 직접 의존성도 `^8.4.39` → `^8.5.32` 로 올렸다 (8.x 유지).
+
+**해소된 4건 (전부 high)**
+
+| 패키지 | 전 | 후 | 근거 |
+|---|---|---|---|
+| postcss (next 중첩 사본) | 8.4.31 | 8.5.32 로 통합 | 권고 범위 `<=8.5.22` 벗어남 |
+| glob | 10.3.10 | 10.5.0 | 권고 범위 `>=10.2.0 <10.5.0` 벗어남 |
+| @next/eslint-plugin-next | high | 해소 | glob 경유 문제였음 |
+| eslint-config-next | high | 해소 | 위와 같은 사슬 |
+
+검증: lint·typecheck·test(64개)·build 전부 통과, 번들 크기 동일(223 kB),
+프로덕션 서버에서 콘솔 메시지 0건·접근성 위반 0건·가로 넘침 0px 확인.
+
 ### 남은 이슈 — 판단 필요
 
-`npm audit` 에 **11건**(critical 3 · high 5 · moderate 3)이 남아 있다. **전부 메이저 업그레이드가 필요해
-이번 작업 범위에서 처리하지 않았다.** SPEC 은 패키지 추가를 recharts·vitest 로 제한하고 있고,
-프레임워크 메이저 업그레이드는 Phase 계획에 없다.
+**7건이 남아 있고 전부 메이저 업그레이드가 필요하다.** SPEC 은 패키지 추가를 recharts·vitest 로
+제한하고 있고 프레임워크 메이저 업그레이드는 Phase 계획에 없어 처리하지 않았다.
 
 | 패키지 | 심각도 | 필요한 조치 | 배포 영향 |
 |---|---|---|---|
-| next, postcss | critical / high | `next@16` (major) | **있음** — 배포되는 코드 |
-| eslint-config-next, @next/eslint-plugin-next, glob | high | `eslint-config-next@16` (major) | 없음 (devDependency) |
-| vitest, tinypool, vite, vite-node, esbuild, @vitest/mocker | critical ~ moderate | `vitest@5` (major) | 없음 (devDependency) |
+| next | critical | `next@16` (major) | **있음** — 배포되는 코드 |
+| vitest, tinypool | critical | `vitest@5` (major) | 없음 (devDependency) |
+| vite | high | `vitest@5` (major) | 없음 (devDependency) |
+| @vitest/mocker, esbuild, vite-node | moderate | `vitest@5` (major) | 없음 (devDependency) |
 
-Next 14 → 16 은 App Router 동작이 바뀔 수 있어 별도 작업으로 다루길 권한다.
+- **next**: 14.2.35 가 이미 14.x 전체의 최신 패치다. 패치로 올릴 곳이 없고,
+  권고 범위가 `<=15.5.27` 까지 걸쳐 있어 Next 15 로도 완전히 해소되지 않는다. 15.5.28+ 또는 16.x 가 필요하다.
+  App Router 동작이 바뀔 수 있어 **별도 PR** 로 다루길 권한다.
+- **vitest 사슬 6건**: 전부 devDependency 라 배포물에 포함되지 않는다.
+  `tinypool` 은 1.1.1 → 2.1.2(메이저), `vite` 는 5.x → 6.4.4+(메이저)가 필요해 override 로도 안전하게 못 올린다.
+  CVSS 9.8 인 Vitest UI 권고는 `vitest --ui` 를 쓸 때만 해당하며 이 저장소는 쓰지 않는다.
 
 ## 7. 표현 원칙 (PDF 5쪽)
 
