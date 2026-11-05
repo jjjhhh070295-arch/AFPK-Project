@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import { 고객확인항목 } from "../../lib/data/checklist";
 import { 신생아특례대환 } from "../../lib/calc/improve";
@@ -32,19 +32,44 @@ function save(v: Record<string, boolean>) {
   }
 }
 
+/**
+ * localStorage 는 React 바깥의 저장소라 `useSyncExternalStore` 로 읽는다.
+ * 서버 렌더에서는 빈 값을 주고 하이드레이션 뒤에 실제 값으로 맞춘다 —
+ * effect 안에서 setState 를 부르지 않으므로 연쇄 렌더가 생기지 않는다.
+ */
+const EMPTY: Record<string, boolean> = {};
+let snapshot: Record<string, boolean> | null = null;
+const listeners = new Set<() => void>();
+
+function getSnapshot(): Record<string, boolean> {
+  // 스냅샷은 같은 참조를 유지해야 한다. 쓰기가 있을 때만 새 객체로 바꾼다.
+  if (snapshot === null) snapshot = load();
+  return snapshot;
+}
+
+function getServerSnapshot(): Record<string, boolean> {
+  return EMPTY;
+}
+
+function subscribe(onChange: () => void): () => void {
+  listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+  };
+}
+
+function write(next: Record<string, boolean>) {
+  snapshot = next;
+  save(next);
+  for (const fn of listeners) fn();
+}
+
 /** 5단계 — 설계안 실행 */
 export default function Execution() {
   const { input, housing, cashflow, selected, 대환적용 } = usePlan();
-  const [done, setDone] = useState<Record<string, boolean>>({});
+  const done = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  useEffect(() => setDone(load()), []);
-
-  const toggle = (id: string) =>
-    setDone((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      save(next);
-      return next;
-    });
+  const toggle = (id: string) => write({ ...done, [id]: !done[id] });
 
   const 조달 = housing[selected];
   const 개선 = 신생아특례대환(input);
