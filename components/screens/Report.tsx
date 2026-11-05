@@ -2,6 +2,7 @@
 import { persona } from "../../lib/data/persona";
 import { 변경트리거, 재무목표, 점검주기 } from "../../lib/data/checklist";
 import { 신생아특례대환 } from "../../lib/calc/improve";
+import { 연금세액공제한도, 적자연도 } from "../../lib/calc/retirement";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
@@ -17,6 +18,8 @@ export default function Report() {
   const 조달 = housing[selected];
   const sc = cashflow.시나리오[selected];
   const 개선 = 신생아특례대환(input);
+  const 적자 = 적자연도(input, selected);
+  const 납입시작 = (적자.at(-1) ?? input.시작연도 - 1) + 1;
 
   const 절 = [
     {
@@ -37,7 +40,7 @@ export default function Report() {
     {
       n: "04",
       t: "실행 계획",
-      d: `2026년 11월에 고객 확인 12항목을 정리하고, ${input.시작연도}년 4월 결혼·혼인신고 시 양가 증여 ${formatKRW(input.양가증여)}을 혼인공제 기한 안에 수령합니다. 같은 시점에 ${selected} 계약과 대출을 실행하고, ${input.첫째출생연도}년 첫째 출산 이후 대환 가능성을 점검합니다. 연금저축·IRP 납입은 적자 연도를 피해 시작합니다.`,
+      d: `2026년 11월에 고객 확인 12항목을 정리하고, ${input.시작연도}년 4월 결혼·혼인신고 시 양가 증여 ${formatKRW(input.양가증여)}을 혼인공제 기한 안에 수령합니다. 같은 시점에 ${selected} 계약과 대출을 실행하고, ${input.첫째출생연도}년 첫째 출산 이후 대환 가능성을 점검합니다. 연금저축·IRP 납입은 적자 연도(${적자.join("·")}년)를 피해 ${납입시작}년부터 시작하고, 세액공제 한도는 1인당 연금저축 ${formatKRW(연금세액공제한도.연금저축_1인)}·IRP 합산 ${formatKRW(연금세액공제한도.합산_1인)}이라 부부가 각자 명의로 나눠 넣습니다.`,
     },
     {
       n: "05",

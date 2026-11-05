@@ -10,9 +10,12 @@ import {
   은퇴비교,
   은퇴시뮬레이션,
   은퇴전적립,
+  실질화,
   은퇴직전생활비,
   은퇴후생활비비율,
+  연금세액공제한도,
   적자연도,
+  퇴직연금기본,
 } from "../../lib/calc/retirement";
 import type { ScenarioKey } from "../../lib/calc/housing";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
@@ -52,6 +55,12 @@ export default function Compare() {
     set생활비방식,
     보수적연금,
     set보수적연금,
+    퇴직급여반영,
+    set퇴직급여반영,
+    퇴직연금설정,
+    set퇴직연금설정,
+    남편퇴직급여,
+    아내퇴직수당,
     국민연금추정액,
     공무원연금추정액,
     공무원연금보수적,
@@ -61,13 +70,21 @@ export default function Compare() {
 
   const 개선 = 신생아특례대환(input, 대환금리);
   const 연금 = { 국민연금월액: 연금override.국민, 공무원연금월액: 연금override.공무원 };
-  const 노후옵션 = { 생활수준, 생활비방식, 보수적연금, 충격적용: 노후충격, 연금 };
+  const 노후옵션 = {
+    생활수준,
+    생활비방식,
+    보수적연금,
+    충격적용: 노후충격,
+    연금,
+    퇴직급여반영,
+    퇴직연금: 퇴직연금설정,
+  };
   const 노후 = 은퇴비교(input, selected, 노후옵션);
   const 선택노후 = 은퇴시뮬레이션(input, selected, 투자수익률, 노후옵션);
-  const 적립 = 은퇴전적립(input, selected, 투자수익률, 노후충격);
-  const 결론 = 노후결론만들기(input, 선택노후, 적립.적립연수);
-  const 은퇴직전 = 은퇴직전생활비(input);
+  const 적립 = 은퇴전적립(input, selected, 투자수익률, 노후충격, 퇴직급여반영, 퇴직연금설정);
   const 적자 = 적자연도(input, selected);
+  const 결론 = 노후결론만들기(input, 선택노후, 적립.적립연수, 적자);
+  const 은퇴직전 = 은퇴직전생활비(input);
 
   return (
     <>
@@ -282,6 +299,14 @@ export default function Compare() {
               보수적 연금
             </label>
             <label className={u.toggleRow}>
+              <input
+                type="checkbox"
+                checked={퇴직급여반영}
+                onChange={(e) => set퇴직급여반영(e.target.checked)}
+              />
+              퇴직급여 반영
+            </label>
+            <label className={u.toggleRow}>
               <input type="checkbox" checked={노후충격} onChange={(e) => set노후충격(e.target.checked)} />
               −20% 충격
             </label>
@@ -307,20 +332,29 @@ export default function Compare() {
         </div>
 
         <p className={s.note} style={{ marginBottom: 18 }}>
-          필요 생활비 기준 —{" "}
+          필요 생활비 기준 — <b>모두 2026년 실질 가치</b>입니다.{" "}
           {생활비방식 === "직전70" ? (
             <>
-              은퇴 직전({은퇴직전.연도}년) 생활비 {formatKRW(은퇴직전.금액)}의 {formatPct(은퇴후생활비비율, 0)} ={" "}
-              <b>월 {formatMan((은퇴직전.금액 * 은퇴후생활비비율) / 12)}</b> (명목)
+              은퇴 직전({은퇴직전.연도}년) 생활비 월 {formatMan(은퇴직전.금액실질 / 12)}의{" "}
+              {formatPct(은퇴후생활비비율, 0)} = <b>월 {formatMan((은퇴직전.금액실질 * 은퇴후생활비비율) / 12)}</b>{" "}
+              <small className={u.muted}>
+                (명목 월 {formatMan((은퇴직전.금액 * 은퇴후생활비비율) / 12)}, {은퇴직전.연도}년)
+              </small>
             </>
           ) : (
             <>
-              국민노후보장패널 부부 {생활수준} 월{" "}
-              {formatMan(생활수준 === "적정" ? 노후기준.적정월생활비 : 노후기준.최소월생활비)} (2026 현재가치)
+              국민노후보장패널 부부 {생활수준} <b>월{" "}
+              {formatMan(생활수준 === "적정" ? 노후기준.적정월생활비 : 노후기준.최소월생활비)}</b>
             </>
           )}
           <InfoTip
-            label="두 방식 모두 주거비는 따로 더합니다. 패널 기준은 전국 평균이라 이 가구의 소비 수준과 다를 수 있어 기본값을 「은퇴 직전 70%」로 두었습니다."
+            label={`두 방식 모두 주거비는 따로 더합니다. 2026년 실질로 보면 「은퇴 직전 70%」(월 ${(
+              (은퇴직전.금액실질 * 은퇴후생활비비율) /
+              12 /
+              10_000
+            ).toFixed(1)}만)가 패널 적정(월 ${(노후기준.적정월생활비 / 10_000).toFixed(
+              1,
+            )}만)보다 낮습니다. 기본값은 이 가구의 실제 소비 수준을 따르는 「은퇴 직전 70%」입니다.`}
             sources={[노후기준.출처id]}
           />
         </p>
@@ -442,6 +476,163 @@ export default function Compare() {
           <StatusBadge status="가정" />
         </p>
 
+
+        {/* 퇴직급여 — 연금 3층 중 2층 */}
+        <Heading tag="SEVERANCE" title="퇴직급여 (2층) — 일시금">
+          <span className={s.muted}>{퇴직급여반영 ? "결과에 반영 중" : "반영하지 않음"}</span>
+        </Heading>
+
+        <div className={s.grid} style={{ gap: "0 32px" }}>
+          <div>
+            <Heading tag="DB / DC" title="남편 퇴직연금">
+              <StatusBadge status="확인필요" />
+            </Heading>
+            <div className={u.chartToggle} style={{ marginBottom: 10 }}>
+              {(["DC", "DB"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={(퇴직연금설정.유형 ?? 퇴직연금기본.유형) === v ? u.on : ""}
+                  onClick={() => set퇴직연금설정({ 유형: v })}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <div className={s.detail}>
+              <span>
+                추정 일시금 ({남편퇴직급여.연도}년 수령)
+                <InfoTip label={남편퇴직급여.산식} formula={남편퇴직급여.산식} />
+              </span>
+              <b>
+                {formatEok(남편퇴직급여.금액실질)}
+                <small style={{ fontWeight: 500, color: "#6d7582" }}>
+                  {" "}
+                  (명목 {formatEok(남편퇴직급여.금액명목)})
+                </small>
+              </b>
+            </div>
+
+            {(퇴직연금설정.유형 ?? 퇴직연금기본.유형) === "DC" && (
+              <>
+                <div className={u.slider}>
+                  <div>
+                    <span>적립률 — 연 임금총액 대비</span>
+                    <b>{formatPct(퇴직연금설정.적립률 ?? 퇴직연금기본.적립률, 2)}</b>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={0.15}
+                    step={0.0025}
+                    value={퇴직연금설정.적립률 ?? 퇴직연금기본.적립률}
+                    onChange={(e) => set퇴직연금설정({ 적립률: Number(e.target.value) })}
+                    aria-label="퇴직연금 적립률"
+                  />
+                </div>
+                <div className={u.slider}>
+                  <div>
+                    <span>적립금 운용 수익률 가정</span>
+                    <b>{formatPct(퇴직연금설정.수익률 ?? 퇴직연금기본.수익률, 2)}</b>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={0.08}
+                    step={0.005}
+                    value={퇴직연금설정.수익률 ?? 퇴직연금기본.수익률}
+                    onChange={(e) => set퇴직연금설정({ 수익률: Number(e.target.value) })}
+                    aria-label="퇴직연금 운용 수익률"
+                  />
+                </div>
+              </>
+            )}
+
+            <details className={u.details}>
+              <summary>산식에 넣은 값 보기</summary>
+              <div className={u.scrollTable}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>항목</th>
+                      <th>값</th>
+                      <th>확인</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {남편퇴직급여.항목.map((r) => (
+                      <tr key={r.라벨}>
+                        <td>{r.라벨}</td>
+                        <td>{r.값}</td>
+                        <td>
+                          <StatusBadge
+                            status={r.등급 === "1차확인" ? "확정" : r.등급 === "추정" ? "가정" : "확인필요"}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            <p className={s.note}>
+              <b>확인필요 (C03)</b> — 남편 퇴직연금 유형(DB/DC)과 현재 적립금을 확인하지 못했습니다.{" "}
+              {퇴직연금기본.비고}
+            </p>
+          </div>
+
+          <div>
+            <Heading tag="LUMP SUM" title="아내 공무원 퇴직수당">
+              <StatusBadge status="확인필요" />
+            </Heading>
+            <div className={s.detail}>
+              <span>
+                추정 일시금 ({아내퇴직수당.연도}년 정년 수령)
+                <InfoTip label={아내퇴직수당.산식} formula={아내퇴직수당.산식} sources={["S32"]} />
+              </span>
+              <b>
+                {formatEok(아내퇴직수당.금액실질)}
+                <small style={{ fontWeight: 500, color: "#6d7582" }}>
+                  {" "}
+                  (명목 {formatEok(아내퇴직수당.금액명목)})
+                </small>
+              </b>
+            </div>
+            <details className={u.details}>
+              <summary>산식에 넣은 값 보기</summary>
+              <div className={u.scrollTable}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>항목</th>
+                      <th>값</th>
+                      <th>확인</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {아내퇴직수당.항목.map((r) => (
+                      <tr key={r.라벨}>
+                        <td>{r.라벨}</td>
+                        <td>{r.값}</td>
+                        <td>
+                          <StatusBadge
+                            status={r.등급 === "1차확인" ? "확정" : r.등급 === "추정" ? "가정" : "확인필요"}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            <p className={s.note}>
+              <b>확인필요</b> — 지급비율 구간(20년 이상 39%)은 2차 자료 값입니다. 공무원연금법 조문 원문과 공단
+              모의계산으로 재확인해야 합니다. 남편 은퇴({선택노후.연도별[0]?.연도}년)보다 늦게 들어오므로 은퇴 시점
+              자산이 아니라 {아내퇴직수당.연도}년 유입으로 넣었습니다.
+            </p>
+          </div>
+        </div>
+
         {/* 은퇴 후 시뮬레이션 */}
         <Heading tag="DRAWDOWN" title="은퇴 후 자산 추이 — 남편 60세 → 90세">
           <span className={s.muted}>2026년 실질 가치</span>
@@ -501,6 +692,108 @@ export default function Compare() {
           </table>
         </div>
 
+
+        <p className={s.note} style={{ marginTop: 10 }}>
+          은퇴 시점 자산 {formatEok(선택노후.은퇴시점자산실질)}은{" "}
+          {퇴직급여반영 ? (
+            <>
+              저축 {formatEok(실질화(적립.저축자산, 선택노후.연도별[0]?.연도 ?? 2054, input.물가상승률))} + 남편
+              퇴직연금 {formatEok(남편퇴직급여.금액실질)}입니다. 아내 퇴직수당{" "}
+              {formatEok(아내퇴직수당.금액실질)}은 {아내퇴직수당.연도}년에 따로 들어옵니다
+            </>
+          ) : (
+            <>저축만 쌓은 금액입니다 — 「퇴직급여 반영」을 켜면 2층이 더해집니다</>
+          )}
+          . 모두 2026년 실질 가치입니다.
+        </p>
+
+        {/* 연금저축·IRP (3층) */}
+        <Heading tag="PENSION SAVINGS" title="연금저축·IRP (3층) — 얼마를, 누구 명의로">
+          <span className={s.muted}>세액공제 한도는 1인당</span>
+        </Heading>
+
+        {결론.적립계획.필요연액실질 <= 0 ? (
+          <p className={s.note} style={{ borderTop: 0, paddingTop: 0 }}>
+            이 설정에서는 <b>추가 적립이 없어도 90세까지 자산이 남습니다</b> — 연금저축·IRP 는 의무가 아니라
+            세액공제 수단입니다. 부부가 각자 한도를 쓰면 연 <b>1,800만 원</b>(1인당 연금저축 600만 · IRP 포함
+            합산 900만)까지 공제받습니다.
+            <InfoTip
+              label={연금세액공제한도.설명}
+              formula="1인당 연금저축 600만 · IRP 포함 합산 900만 → 부부 1,800만"
+            />{" "}
+            {적자.length > 0 && (
+              <>
+                납입을 시작한다면 적자 연도(<b className={u.neg}>{적자.join("·")}년</b>)를 피해{" "}
+                <b>{결론.적립계획.시작연도}년부터</b> 넣으세요.
+              </>
+            )}
+          </p>
+        ) : (
+          <>
+        <div className={u.scrollTable}>
+          <table>
+            <thead>
+              <tr>
+                <th>명의</th>
+                <th>연금저축 (한도 600만)</th>
+                <th>IRP 추가 (합산 900만)</th>
+                <th>연 납입 합계</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ["남편", 결론.적립계획.남편],
+                  ["아내", 결론.적립계획.아내],
+                ] as const
+              ).map(([이름, b]) => (
+                <tr key={이름}>
+                  <td>{이름}</td>
+                  <td>{formatKRW(b.연금저축)}</td>
+                  <td>{formatKRW(b.IRP)}</td>
+                  <td>
+                    <b>{formatKRW(b.합계)}</b>
+                  </td>
+                </tr>
+              ))}
+              <tr style={{ fontWeight: 700, background: "#f7f9fd" }}>
+                <td>부부 합계</td>
+                <td>{formatKRW(결론.적립계획.남편.연금저축 + 결론.적립계획.아내.연금저축)}</td>
+                <td>{formatKRW(결론.적립계획.남편.IRP + 결론.적립계획.아내.IRP)}</td>
+                <td>{formatKRW(결론.적립계획.남편.합계 + 결론.적립계획.아내.합계)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p className={s.note}>
+          필요 적립액은 <b>연 {formatKRW(결론.적립계획.필요연액실질)}</b>(2026년 실질)이고, 부부가 반씩 나눠
+          각자의 한도 안에서 채웁니다.
+          <InfoTip
+            label={연금세액공제한도.설명}
+            formula="1인당 연금저축 600만 · IRP 포함 합산 900만 → 부부 1,800만"
+          />
+          {!결론.적립계획.한도내 && (
+            <>
+              {" "}
+              <b className={u.neg}>
+                부부 합산 한도(1,800만 원)를 {formatKRW(결론.적립계획.한도초과액)} 넘습니다
+              </b>{" "}
+              — 초과분은 일반 투자계좌로 나눠야 합니다.
+            </>
+          )}{" "}
+          {적자.length > 0 ? (
+            <>
+              {selected} 기준 적자 연도는 <b className={u.neg}>{적자.join("·")}년</b>이라, 납입은{" "}
+              <b>{결론.적립계획.시작연도}년부터</b> 시작합니다 — 은퇴까지 {결론.적립계획.남은적립연수}년.
+            </>
+          ) : (
+            <>적자 연도가 없어 {결론.적립계획.시작연도}년부터 바로 시작할 수 있습니다.</>
+          )}
+        </p>
+          </>
+        )}
+
         <details className={u.details}>
           <summary>연도별 상세 보기 (수익률 {formatPct(투자수익률, 2)}) — 금액은 명목</summary>
           <div className={u.scrollTable}>
@@ -515,6 +808,7 @@ export default function Compare() {
                   <th>공무원연금</th>
                   <th>세금·건보</th>
                   <th>아내 근로</th>
+                  <th>퇴직수당</th>
                   <th>인출액</th>
                   <th>기말 잔액 (실질)</th>
                 </tr>
@@ -532,6 +826,7 @@ export default function Compare() {
                     <td>{formatKRW(r.공무원연금)}</td>
                     <td className={u.neg}>{formatKRW(r.연금공제)}</td>
                     <td>{formatKRW(r.아내근로소득)}</td>
+                    <td className={r.퇴직유입 > 0 ? u.pos : undefined}>{formatKRW(r.퇴직유입)}</td>
                     <td className={r.인출액 > 0 ? u.neg : u.pos}>{formatKRW(r.인출액)}</td>
                     <td className={r.기말잔액실질 < 0 ? u.neg : u.pos}>{formatKRW(r.기말잔액실질)}</td>
                   </tr>
@@ -572,11 +867,9 @@ export default function Compare() {
         </details>
 
         <p className={s.note}>
-          <b>연금 3층 가운데 1층(공적연금)만 넣은 결과입니다.</b> 퇴직연금(DB/DC)·연금저축·IRP·주택연금은
-          빠져 있어 실제 노후 자금은 이보다 많을 수 있습니다. {selected} 기준 적자 연도는{" "}
-          {적자.length ? <b className={u.neg}>{적자.join("·")}년</b> : "없습니다"}
-          {적자.length ? "이라, 이 해를 피해 납입을 시작하세요." : "."} 수익률 0·3·5·7%는 비교용 가정이며 수익을
-          보장하지 않습니다.
+          <b>연금 3층 가운데 1층(공적연금)과 2층(퇴직급여)을 넣은 결과입니다.</b> 3층(연금저축·IRP)은 위에서
+          필요액을 역산하는 쪽으로만 썼고, 주택연금은 넣지 않았습니다 — 실제 노후 자금은 이보다 많을 수 있습니다.
+          수익률 0·3·5·7%는 비교용 가정이며 수익을 보장하지 않습니다.
         </p>
       </section>
 

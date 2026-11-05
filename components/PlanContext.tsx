@@ -9,11 +9,17 @@ import { 현금흐름, type 현금흐름결과 } from "../lib/calc/cashflow";
 import { 신생아특례 } from "../lib/calc/improve";
 import {
   공무원연금추정,
+  공무원퇴직수당,
   국민연금추정,
+  남편퇴직연금,
   보수적입력,
+  퇴직연금기본,
   type 생활비방식,
   type 생활수준,
   type 연금추정,
+  type 퇴직급여,
+  type 퇴직연금설정,
+  type 퇴직연금유형,
 } from "../lib/calc/retirement";
 
 export type PlanState = {
@@ -51,6 +57,17 @@ export type PlanState = {
   /** 보수적 가정으로 계산한 공무원연금 (민감도 비교용) */
   공무원연금보수적: 연금추정;
 
+  /** 2층(퇴직급여)을 결과에 반영할지 — 끄면 반영 전 결과를 볼 수 있다 */
+  퇴직급여반영: boolean;
+  set퇴직급여반영: (v: boolean) => void;
+  /** 남편 퇴직연금 유형·가정 (기본 DC) */
+  퇴직연금설정: 퇴직연금설정;
+  set퇴직연금설정: (patch: 퇴직연금설정) => void;
+  /** 남편 퇴직연금 일시금 추정 */
+  남편퇴직급여: 퇴직급여;
+  /** 아내 공무원 퇴직수당 추정 */
+  아내퇴직수당: 퇴직급여;
+
   /** 공적연금 추정치 (산식 결과) */
   국민연금추정액: 연금추정;
   공무원연금추정액: 연금추정;
@@ -75,6 +92,12 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   const [생활수준, set생활수준] = useState<생활수준>("적정");
   const [생활비방식, set생활비방식] = useState<생활비방식>("직전70");
   const [보수적연금, set보수적연금] = useState(false);
+  const [퇴직급여반영, set퇴직급여반영] = useState(true);
+  const [퇴직연금설정, set퇴직연금설정State] = useState<퇴직연금설정>({
+    유형: 퇴직연금기본.유형 as 퇴직연금유형,
+    적립률: 퇴직연금기본.적립률,
+    수익률: 퇴직연금기본.수익률,
+  });
   const [연금override, set연금overrideState] = useState<{ 국민: number | null; 공무원: number | null }>({
     국민: null,
     공무원: null,
@@ -95,6 +118,12 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
         set생활수준("적정");
         set생활비방식("직전70");
         set보수적연금(false);
+        set퇴직급여반영(true);
+        set퇴직연금설정State({
+          유형: 퇴직연금기본.유형 as 퇴직연금유형,
+          적립률: 퇴직연금기본.적립률,
+          수익률: 퇴직연금기본.수익률,
+        });
         set연금overrideState({ 국민: null, 공무원: null });
       },
       changed,
@@ -114,6 +143,12 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
       set생활비방식,
       보수적연금,
       set보수적연금,
+      퇴직급여반영,
+      set퇴직급여반영,
+      퇴직연금설정,
+      set퇴직연금설정: (patch) => set퇴직연금설정State((prev) => ({ ...prev, ...patch })),
+      남편퇴직급여: 남편퇴직연금(input, 퇴직연금설정),
+      아내퇴직수당: 공무원퇴직수당(보수적연금 ? 보수적입력(input) : input),
       국민연금추정액: 국민연금추정(input),
       공무원연금추정액: 공무원연금추정(input),
       공무원연금보수적: 공무원연금추정(보수적입력(input)),
@@ -133,6 +168,8 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     생활수준,
     생활비방식,
     보수적연금,
+    퇴직급여반영,
+    퇴직연금설정,
     연금override,
   ]);
 
