@@ -19,12 +19,23 @@ import u from "../ui/ui.module.css";
 import Heading from "../ui/Heading";
 import InfoTip from "../ui/InfoTip";
 import { StatusBadge, V5Badge } from "../ui/Badges";
+import { GiftBadge } from "../ui/GiftWarning";
 
 const 탭 = ["소득", "자산·부채", "생활비", "자녀·육아휴직"] as const;
 type 탭종류 = (typeof 탭)[number];
 
 /** 입력값 한 줄 — 상태 배지와 엑셀 셀 주소 툴팁을 함께 보여준다. */
-function Row({ k, label, value }: { k: keyof PersonaInput; label: string; value: string }) {
+function Row({
+  k,
+  label,
+  value,
+  badge,
+}: {
+  k: keyof PersonaInput;
+  label: string;
+  value: string;
+  badge?: React.ReactNode;
+}) {
   const a = assumptionOf(k);
   return (
     <div className={s.detail}>
@@ -35,6 +46,7 @@ function Row({ k, label, value }: { k: keyof PersonaInput; label: string; value:
       <b style={{ display: "flex", alignItems: "center", gap: 8 }}>
         {value}
         {a && <StatusBadge status={a.status} />}
+        {badge}
       </b>
     </div>
   );
@@ -174,7 +186,7 @@ export default function Information() {
               <Heading tag="WEDDING" title="결혼 자금" />
               <Row k="결혼비용" label="결혼 비용" value={formatKRW(input.결혼비용)} />
               <Row k="축의금" label="축의금 순수령" value={formatKRW(input.축의금)} />
-              <Row k="양가증여" label="양가 증여 (혼인공제)" value={formatKRW(input.양가증여)} />
+              <Row k="양가증여" label="양가 증여 (혼인공제)" value={formatKRW(input.양가증여)} badge={<GiftBadge />} />
               <Row k="비상자금" label="비상자금 유보" value={formatKRW(input.비상자금)} />
               <div className={s.total}>
                 <span>주거 투입 가능 자기자금</span>

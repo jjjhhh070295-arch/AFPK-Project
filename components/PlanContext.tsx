@@ -7,6 +7,12 @@ import { 결혼시점자기자금, type 자기자금 } from "../lib/calc/equity"
 import { 주거조달, type ScenarioKey, type 조달 } from "../lib/calc/housing";
 import { 현금흐름, type 현금흐름결과 } from "../lib/calc/cashflow";
 import { 신생아특례 } from "../lib/calc/improve";
+import {
+  공무원연금추정,
+  국민연금추정,
+  type 생활수준,
+  type 연금추정,
+} from "../lib/calc/retirement";
 
 export type PlanState = {
   input: PersonaInput;
@@ -31,6 +37,16 @@ export type PlanState = {
   /** 은퇴 직전 −20% 충격 적용 여부 */
   노후충격: boolean;
   set노후충격: (v: boolean) => void;
+  /** 노후 생활 수준 — 적정 / 최소 */
+  생활수준: 생활수준;
+  set생활수준: (v: 생활수준) => void;
+
+  /** 공적연금 추정치 (산식 결과) */
+  국민연금추정액: 연금추정;
+  공무원연금추정액: 연금추정;
+  /** 공단 조회값으로 교체한 월액. null 이면 추정치를 쓴다. */
+  연금override: { 국민: number | null; 공무원: number | null };
+  set연금override: (patch: Partial<{ 국민: number | null; 공무원: number | null }>) => void;
 
   equity: 자기자금;
   housing: Record<ScenarioKey, 조달>;
@@ -46,6 +62,11 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   const [대환금리, set대환금리] = useState<number>(신생아특례.기본금리);
   const [투자수익률, set투자수익률] = useState(0.03);
   const [노후충격, set노후충격] = useState(false);
+  const [생활수준, set생활수준] = useState<생활수준>("적정");
+  const [연금override, set연금overrideState] = useState<{ 국민: number | null; 공무원: number | null }>({
+    국민: null,
+    공무원: null,
+  });
 
   const value = useMemo<PlanState>(() => {
     const changed = (Object.keys(defaultInput) as (keyof PersonaInput)[]).filter(
@@ -59,6 +80,8 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
         set대환금리(신생아특례.기본금리);
         set투자수익률(0.03);
         set노후충격(false);
+        set생활수준("적정");
+        set연금overrideState({ 국민: null, 공무원: null });
       },
       changed,
       selected,
@@ -71,11 +94,17 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
       set투자수익률,
       노후충격,
       set노후충격,
+      생활수준,
+      set생활수준,
+      국민연금추정액: 국민연금추정(input),
+      공무원연금추정액: 공무원연금추정(input),
+      연금override,
+      set연금override: (patch) => set연금overrideState((prev) => ({ ...prev, ...patch })),
       equity: 결혼시점자기자금(input),
       housing: 주거조달(input),
       cashflow: 현금흐름(input),
     };
-  }, [input, selected, 대환적용, 대환금리, 투자수익률, 노후충격]);
+  }, [input, selected, 대환적용, 대환금리, 투자수익률, 노후충격, 생활수준, 연금override]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

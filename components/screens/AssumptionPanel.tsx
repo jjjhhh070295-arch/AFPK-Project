@@ -10,6 +10,7 @@ import u from "../ui/ui.module.css";
 import Heading from "../ui/Heading";
 import InfoTip from "../ui/InfoTip";
 import { StatusBadge } from "../ui/Badges";
+import GiftWarning, { GiftBadge } from "../ui/GiftWarning";
 
 type 필드 = {
   key: keyof PersonaInput;
@@ -45,10 +46,11 @@ const 필드들: 필드[] = [
     key: "양가증여",
     label: "양가 증여",
     min: 0,
-    max: 300_000_000,
+    // 비과세 한도(3억) 위로도 움직일 수 있게 둔다 — 넘기면 증여세 경고가 뜬다
+    max: 500_000_000,
     step: 10_000_000,
     fmt: (v) => formatKRW(v),
-    도움말: "혼인공제 한도는 부부 최대 3억 원입니다. 늘리면 신용대출이 줄어듭니다.",
+    도움말: "부부 합산 비과세 한도는 3억 원입니다(직계존속 기본공제 5,000만 + 혼인공제 1억, 1인당 1.5억). 넘기면 초과분에 증여세가 붙습니다.",
   },
   {
     key: "첫째출생연도",
@@ -94,6 +96,7 @@ function Slider({ f }: { f: 필드 }) {
           {f.label}
           <InfoTip label={f.도움말} cell={a?.cell} />
           {a && <StatusBadge status={a.status} />}
+          {f.key === "양가증여" && <GiftBadge />}
         </label>
         <b className={변경됨 ? u.neg : undefined}>{f.fmt(v)}</b>
       </div>
@@ -220,6 +223,8 @@ export default function AssumptionPanel() {
           />
         </div>
       </div>
+
+      <GiftWarning />
     </section>
   );
 }

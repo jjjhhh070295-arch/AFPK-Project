@@ -3,6 +3,8 @@
 export type Source = { id: string; 제목: string; url: string; 확인일: string };
 
 const 확인일 = "2026-10-28";
+/** 노후·연금 출처는 Phase 7 에서 따로 확인했다. */
+const 연금확인일 = "2026-11-06";
 
 export const sources: Source[] = [
   { id: "S01", 제목: "교원 봉급표 2026", url: "https://www.minssam.com/tools/teacher-salary/", 확인일 },
@@ -34,6 +36,44 @@ export const sources: Source[] = [
   { id: "S27", 제목: "공무원 보수 인상률 2015~2025 (기재부 자료)", url: "https://jjan.kr/article/20240827580076", 확인일 },
   { id: "S28", 제목: "2026 공무원 보수 3.5%", url: "https://www.fnnews.com/news/202508291017135947", 확인일 },
   { id: "S29", 제목: "2026 교원 봉급표 21~40호봉 (민간 게시)", url: "https://www.infogoodman.com/2025/08/2026-korean-teacher-pay-scale-holiday-bonus-by-step.html", 확인일 },
+
+  // --- 노후·연금 (2026-11-06 확인) ---
+  {
+    id: "S30",
+    제목: "국민연금공단 — 노령연금 산식·A값·기준소득월액 (1차 출처)",
+    url: "https://nps.or.kr/comm/quick/getOHAH0011P0.do",
+    확인일: 연금확인일,
+  },
+  {
+    id: "S31",
+    제목: "보건복지부 — 2025년 국민연금 개혁 Q&A (보험료율 9→13%, 소득대체율 43%) (1차 출처)",
+    url: "https://www.mohw.go.kr/menu.es?mid=a10714060000",
+    확인일: 연금확인일,
+  },
+  {
+    id: "S32",
+    제목: "공무원연금공단 — 퇴직급여 산식·지급률 단계 인하·재직기간 상한 (1차 출처)",
+    url: "https://www.geps.or.kr/bizInformation_pensionBiz_retirementBenefit_salaryType",
+    확인일: 연금확인일,
+  },
+  {
+    id: "S33",
+    제목: "공무원연금공단 — 기여금·부담금 요율 (1차 출처)",
+    url: "https://www.geps.or.kr/bizInformation_pensionBiz_contributionLevy",
+    확인일: 연금확인일,
+  },
+  {
+    id: "S34",
+    제목: "상속세 및 증여세법 제53조·제53조의2 (증여재산 공제 / 혼인·출산 공제)",
+    url: "https://www.law.go.kr/법령/상속세및증여세법",
+    확인일: 연금확인일,
+  },
+  {
+    id: "S35",
+    제목: "국민연금연구원 국민노후보장패널 2024 — 노후 적정·최소 생활비",
+    url: "https://institute.nps.or.kr/jsppage/research/resources/resources_01.jsp",
+    확인일: 연금확인일,
+  },
 ];
 
 export const sourceById = new Map(sources.map((s) => [s.id, s]));
