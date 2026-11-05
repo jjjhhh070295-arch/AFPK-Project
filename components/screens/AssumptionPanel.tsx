@@ -197,14 +197,14 @@ export default function AssumptionPanel() {
             <Slider key={f.key} f={f} />
           ))}
           <RateSlider
-            label="투자 수익률 (노후 시나리오)"
+            label="투자 수익률 — 명목 (노후 시나리오)"
             value={투자수익률}
             min={0}
             max={0.1}
             step={0.005}
             onChange={set투자수익률}
             기본값={0.03}
-            도움말="노후 적립액을 굴릴 때 쓰는 가정 수익률입니다. 수익을 보장하지 않습니다."
+            도움말="노후 적립액을 굴릴 때 쓰는 가정 수익률입니다. 명목 기준이라 물가 2% 를 빼면 실질 수익률이 됩니다 (예: 명목 3% → 실질 약 1%). 수익을 보장하지 않습니다."
           />
         </div>
         <div>

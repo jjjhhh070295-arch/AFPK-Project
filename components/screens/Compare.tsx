@@ -10,7 +10,10 @@ import {
   은퇴비교,
   은퇴시뮬레이션,
   은퇴전적립,
+  공무원기준소득상한실질,
+  실질수익률,
   실질화,
+  수익률라벨,
   은퇴직전생활비,
   은퇴후생활비비율,
   연금세액공제한도,
@@ -19,6 +22,7 @@ import {
 } from "../../lib/calc/retirement";
 import type { ScenarioKey } from "../../lib/calc/housing";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
+import { 공무원기준소득월액 } from "../../lib/data/pension";
 import { usePlan } from "../PlanContext";
 import CashflowChart from "../charts/CashflowChart";
 import RetirementChart from "../charts/RetirementChart";
@@ -467,7 +471,9 @@ export default function Compare() {
         </div>
 
         <p className={s.note} style={{ marginTop: 6 }}>
-          두 값은 <b>산식으로 추정한 값</b>입니다. 실제 금액은 공단 예상연금 조회값으로 교체해야 합니다 — 그래서
+          공무원연금의 평균기준소득월액에는 <b>1.6배 상한</b>(2026년 실질{" "}
+          {formatMan(공무원기준소득상한실질(input))})을 적용했습니다 <StatusBadge status="가정" />. 두 값은{" "}
+          <b>산식으로 추정한 값</b>입니다. 실제 금액은 공단 예상연금 조회값으로 교체해야 합니다 — 그래서
           「확인필요」로 표시했습니다. 수령액에서 연금소득세와 지역가입자 건강보험료를 근사해 뺍니다
           <InfoTip
             label="연금소득공제(한도 900만 원)와 본인 기본공제 150만 원만 반영한 근사입니다. 건강보험료는 공적연금의 50%를 부과 소득으로 보고 계산했습니다."
@@ -510,6 +516,14 @@ export default function Compare() {
                   {" "}
                   (명목 {formatEok(남편퇴직급여.금액명목)})
                 </small>
+              </b>
+            </div>
+            <div className={s.detail}>
+              <span>
+                세전 → 퇴직소득세 차감 <StatusBadge status="가정" />
+              </span>
+              <b className={u.muted}>
+                {formatEok(남편퇴직급여.세전명목)} − {formatKRW(남편퇴직급여.퇴직소득세)}
               </b>
             </div>
 
@@ -598,6 +612,14 @@ export default function Compare() {
                 </small>
               </b>
             </div>
+            <div className={s.detail}>
+              <span>
+                세전 → 퇴직소득세 차감 <StatusBadge status="가정" />
+              </span>
+              <b className={u.muted}>
+                {formatEok(아내퇴직수당.세전명목)} − {formatKRW(아내퇴직수당.퇴직소득세)}
+              </b>
+            </div>
             <details className={u.details}>
               <summary>산식에 넣은 값 보기</summary>
               <div className={u.scrollTable}>
@@ -627,7 +649,10 @@ export default function Compare() {
             </details>
             <p className={s.note}>
               <b>확인필요</b> — 지급비율 구간(20년 이상 39%)은 2차 자료 값입니다. 공무원연금법 조문 원문과 공단
-              모의계산으로 재확인해야 합니다. 남편 은퇴({선택노후.연도별[0]?.연도}년)보다 늦게 들어오므로 은퇴 시점
+              모의계산으로 재확인해야 합니다. 기준소득월액에는{" "}
+              <b>상한(공무원 전체 평균 × {공무원기준소득월액.상한배수.value}배)</b>을 적용했고, 상한값은 확인한{" "}
+              {공무원기준소득월액.확인연도}년 값({formatMan(공무원기준소득월액.상한_2024.value)})을 물가로 연장한{" "}
+              <b>근사</b>입니다 <StatusBadge status="가정" />. 남편 은퇴({선택노후.연도별[0]?.연도}년)보다 늦게 들어오므로 은퇴 시점
               자산이 아니라 {아내퇴직수당.연도}년 유입으로 넣었습니다.
             </p>
           </div>
@@ -635,13 +660,25 @@ export default function Compare() {
 
         {/* 은퇴 후 시뮬레이션 */}
         <Heading tag="DRAWDOWN" title="은퇴 후 자산 추이 — 남편 60세 → 90세">
-          <span className={s.muted}>2026년 실질 가치</span>
+          <span className={s.muted}>
+            금액은 2026년 실질 가치, 수익률은 명목
+            <InfoTip label={수익률라벨} formula="실질 수익률 = (1 + 명목) ÷ (1 + 물가) − 1" />
+          </span>
         </Heading>
 
         <div className={u.slider}>
           <div>
-            <span>가정 수익률 — 2단계에서도 바꿀 수 있습니다</span>
-            <b>{formatPct(투자수익률, 2)}</b>
+            <span>
+              가정 <b>명목</b> 수익률 — 2단계에서도 바꿀 수 있습니다
+              <InfoTip label={수익률라벨} formula="실질 수익률 = (1 + 명목) ÷ (1 + 물가) − 1" />
+            </span>
+            <b>
+              {formatPct(투자수익률, 2)}
+              <small style={{ fontWeight: 500, color: "#6d7582" }}>
+                {" "}
+                (실질 {formatPct(실질수익률(투자수익률, input.물가상승률), 2)})
+              </small>
+            </b>
           </div>
           <input
             type="range"
@@ -650,7 +687,7 @@ export default function Compare() {
             step={0.005}
             value={투자수익률}
             onChange={(e) => set투자수익률(Number(e.target.value))}
-            aria-label="가정 수익률"
+            aria-label="가정 명목 수익률"
           />
         </div>
 
@@ -660,7 +697,10 @@ export default function Compare() {
           <table>
             <thead>
               <tr>
-                <th>수익률</th>
+                <th>
+                  명목 수익률
+                  <InfoTip label={수익률라벨} formula="실질 수익률 = (1 + 명목) ÷ (1 + 물가) − 1" />
+                </th>
                 <th>은퇴 시점 자산</th>
                 <th>자산 소진 나이</th>
                 <th>90세 잔액 (실질)</th>
@@ -670,7 +710,13 @@ export default function Compare() {
             <tbody>
               {노후.map((r) => (
                 <tr key={r.수익률}>
-                  <td>{formatPct(r.수익률, 0)}</td>
+                  <td>
+                    {formatPct(r.수익률, 0)}
+                    <small className={u.muted}>
+                      {" "}
+                      (실질 {formatPct(실질수익률(r.수익률, input.물가상승률), 1)})
+                    </small>
+                  </td>
                   <td>{formatKRW(r.은퇴시점자산실질)}</td>
                   <td className={r.소진나이 !== null ? u.neg : u.pos}>
                     {r.소진나이 !== null ? `${r.소진나이}세` : "소진되지 않음"}
@@ -680,7 +726,13 @@ export default function Compare() {
                 </tr>
               ))}
               <tr style={{ fontWeight: 700, background: "#f7f9fd" }}>
-                <td>{formatPct(투자수익률, 2)} — 선택</td>
+                <td>
+                  {formatPct(투자수익률, 2)} — 선택
+                  <small className={u.muted}>
+                    {" "}
+                    (실질 {formatPct(실질수익률(투자수익률, input.물가상승률), 1)})
+                  </small>
+                </td>
                 <td>{formatKRW(선택노후.은퇴시점자산실질)}</td>
                 <td className={선택노후.소진나이 !== null ? u.neg : u.pos}>
                   {선택노후.소진나이 !== null ? `${선택노후.소진나이}세` : "소진되지 않음"}
@@ -795,7 +847,9 @@ export default function Compare() {
         )}
 
         <details className={u.details}>
-          <summary>연도별 상세 보기 (수익률 {formatPct(투자수익률, 2)}) — 금액은 명목</summary>
+          <summary>
+            연도별 상세 보기 (명목 수익률 {formatPct(투자수익률, 2)}) — 금액은 명목
+          </summary>
           <div className={u.scrollTable}>
             <table>
               <thead>

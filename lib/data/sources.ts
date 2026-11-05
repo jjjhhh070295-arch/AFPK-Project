@@ -74,6 +74,18 @@ export const sources: Source[] = [
     url: "https://institute.nps.or.kr/jsppage/research/resources/resources_01.jsp",
     확인일: 연금확인일,
   },
+  {
+    id: "S36",
+    제목: "공무원연금공단 — 기준소득월액 상한 (전체 평균의 1.6배, 2024년 552만 → 883.2만 원)",
+    url: "https://www.geps.or.kr/notiCommunication_notice_center/33891",
+    확인일: 연금확인일,
+  },
+  {
+    id: "S37",
+    제목: "소득세법 제48조·제55조 — 퇴직소득 근속연수공제·환산급여공제·연분연승",
+    url: "https://www.law.go.kr/법령/소득세법",
+    확인일: 연금확인일,
+  },
 ];
 
 export const sourceById = new Map(sources.map((s) => [s.id, s]));

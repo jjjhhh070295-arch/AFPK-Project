@@ -43,7 +43,7 @@ export default function RetirementChart({
   return (
     <>
       <div className={u.chartLegend}>
-        <span>남편 나이별 자산 잔액 — 2026년 실질 가치</span>
+        <span>남편 나이별 자산 잔액 — 금액은 2026년 실질 가치, 수익률은 명목</span>
         <span style={{ marginLeft: "auto" }}>단위: 억 원</span>
       </div>
       <div className={u.chartBox}>
@@ -74,7 +74,7 @@ export default function RetirementChart({
             />
             <ReferenceLine y={0} stroke="#c04949" strokeDasharray="4 3" strokeWidth={1.4} />
             <Tooltip
-              formatter={(v: number, name) => [formatKRW(v), `수익률 ${name}`]}
+              formatter={(v: number, name) => [formatKRW(v), `명목 수익률 ${name}`]}
               labelFormatter={(l) => `남편 ${l}세`}
               contentStyle={{ fontSize: 12, borderRadius: 9, border: "1px solid #e3e9f2" }}
             />
