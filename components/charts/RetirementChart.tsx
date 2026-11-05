@@ -19,7 +19,12 @@ import u from "../ui/ui.module.css";
 const 색 = ["#8a7054", "#3269ed", "#4a7d79", "#647591"];
 
 /** 은퇴 후 자산 잔액 추이 (남편 60세 → 90세), 수익률별 */
-export default function RetirementChart({ 결과 }: { 결과: 은퇴시뮬레이션결과[] }) {
+export default function RetirementChart({
+  결과,
+}: {
+  결과: 은퇴시뮬레이션결과[];
+  물가상승률?: number;
+}) {
   const 기준 = 결과[0];
   if (!기준) return null;
 
@@ -27,7 +32,8 @@ export default function RetirementChart({ 결과 }: { 결과: 은퇴시뮬레이
     const o: Record<string, number> = { 나이: row.남편나이, 연도: row.연도 };
     for (const r of 결과) {
       const v = r.연도별[i];
-      if (v) o[`${(r.수익률 * 100).toFixed(0)}%`] = Math.round(v.기말잔액);
+      // 장기 금액이라 명목으로 두면 물가 때문에 과대해 보인다. 2026년 실질로 그린다.
+      if (v) o[`${(r.수익률 * 100).toFixed(0)}%`] = Math.round(v.기말잔액실질);
     }
     return o;
   });
@@ -37,7 +43,7 @@ export default function RetirementChart({ 결과 }: { 결과: 은퇴시뮬레이
   return (
     <>
       <div className={u.chartLegend}>
-        <span>남편 나이별 자산 잔액 (명목)</span>
+        <span>남편 나이별 자산 잔액 — 2026년 실질 가치</span>
         <span style={{ marginLeft: "auto" }}>단위: 억 원</span>
       </div>
       <div className={u.chartBox}>
@@ -104,7 +110,7 @@ export default function RetirementChart({ 결과 }: { 결과: 은퇴시뮬레이
           <span key={r.수익률}>
             <i style={{ background: 색[i] }} />
             {(r.수익률 * 100).toFixed(0)}% ·{" "}
-            {r.소진나이 !== null ? `${r.소진나이}세 소진` : `90세 잔액 ${formatKRW(r.최종잔액)}`}
+            {r.소진나이 !== null ? `${r.소진나이}세 소진` : `90세 잔액 ${formatKRW(r.최종잔액실질)}`}
           </span>
         ))}
       </div>

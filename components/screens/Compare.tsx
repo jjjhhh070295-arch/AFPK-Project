@@ -3,11 +3,15 @@
 import { 적용규제칩, regulations, v5반영예정 } from "../../lib/data/regulations";
 import { 신생아특례, 신생아특례대환 } from "../../lib/calc/improve";
 import {
+  노후결론만들기,
   노후계산식설명,
   노후기준,
   노후단순화가정,
   은퇴비교,
   은퇴시뮬레이션,
+  은퇴전적립,
+  은퇴직전생활비,
+  은퇴후생활비비율,
   적자연도,
 } from "../../lib/calc/retirement";
 import type { ScenarioKey } from "../../lib/calc/housing";
@@ -44,17 +48,25 @@ export default function Compare() {
     set노후충격,
     생활수준,
     set생활수준,
+    생활비방식,
+    set생활비방식,
+    보수적연금,
+    set보수적연금,
     국민연금추정액,
     공무원연금추정액,
+    공무원연금보수적,
     연금override,
     set연금override,
   } = usePlan();
 
   const 개선 = 신생아특례대환(input, 대환금리);
   const 연금 = { 국민연금월액: 연금override.국민, 공무원연금월액: 연금override.공무원 };
-  const 노후옵션 = { 생활수준, 충격적용: 노후충격, 연금 };
+  const 노후옵션 = { 생활수준, 생활비방식, 보수적연금, 충격적용: 노후충격, 연금 };
   const 노후 = 은퇴비교(input, selected, 노후옵션);
   const 선택노후 = 은퇴시뮬레이션(input, selected, 투자수익률, 노후옵션);
+  const 적립 = 은퇴전적립(input, selected, 투자수익률, 노후충격);
+  const 결론 = 노후결론만들기(input, 선택노후, 적립.적립연수);
+  const 은퇴직전 = 은퇴직전생활비(input);
   const 적자 = 적자연도(input, selected);
 
   return (
@@ -246,28 +258,84 @@ export default function Compare() {
 
       {/* 노후 패널 */}
       <section className={s.panel}>
-        <Heading tag="RETIREMENT" title="노후 — 공적연금과 자산 소진 점검">
-          <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+        <Heading tag="RETIREMENT" title="노후 — 연금 3층 설계 점검">
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <div className={u.chartToggle}>
-              {(["적정", "최소"] as const).map((v) => (
-                <button key={v} type="button" className={생활수준 === v ? u.on : ""} onClick={() => set생활수준(v)}>
-                  {v} 생활비
-                </button>
-              ))}
+              <button type="button" className={생활비방식 === "직전70" ? u.on : ""} onClick={() => set생활비방식("직전70")}>
+                은퇴 직전 70%
+              </button>
+              <button type="button" className={생활비방식 === "패널" ? u.on : ""} onClick={() => set생활비방식("패널")}>
+                패널 기준
+              </button>
             </div>
+            {생활비방식 === "패널" && (
+              <div className={u.chartToggle}>
+                {(["적정", "최소"] as const).map((v) => (
+                  <button key={v} type="button" className={생활수준 === v ? u.on : ""} onClick={() => set생활수준(v)}>
+                    {v}
+                  </button>
+                ))}
+              </div>
+            )}
+            <label className={u.toggleRow}>
+              <input type="checkbox" checked={보수적연금} onChange={(e) => set보수적연금(e.target.checked)} />
+              보수적 연금
+            </label>
             <label className={u.toggleRow}>
               <input type="checkbox" checked={노후충격} onChange={(e) => set노후충격(e.target.checked)} />
-              은퇴 직전 −20% 충격
+              −20% 충격
             </label>
           </div>
         </Heading>
+
+        {/* 결론 배너 */}
+        <div
+          className={u.banner}
+          style={
+            결론.추가적립필요
+              ? undefined
+              : { background: "linear-gradient(135deg,#f2f8f4,#f8fbf9)", borderColor: "#dceadf" }
+          }
+        >
+          <span style={결론.추가적립필요 ? undefined : { background: "#2d7854" }}>
+            {결론.추가적립필요 ? "!" : "✓"}
+          </span>
+          <div>
+            <h3 style={결론.추가적립필요 ? undefined : { color: "#2d7854" }}>{결론.한줄요약}</h3>
+            <p style={결론.추가적립필요 ? undefined : { color: "#4b6b58" }}>{결론.권고}</p>
+          </div>
+        </div>
+
+        <p className={s.note} style={{ marginBottom: 18 }}>
+          필요 생활비 기준 —{" "}
+          {생활비방식 === "직전70" ? (
+            <>
+              은퇴 직전({은퇴직전.연도}년) 생활비 {formatKRW(은퇴직전.금액)}의 {formatPct(은퇴후생활비비율, 0)} ={" "}
+              <b>월 {formatMan((은퇴직전.금액 * 은퇴후생활비비율) / 12)}</b> (명목)
+            </>
+          ) : (
+            <>
+              국민노후보장패널 부부 {생활수준} 월{" "}
+              {formatMan(생활수준 === "적정" ? 노후기준.적정월생활비 : 노후기준.최소월생활비)} (2026 현재가치)
+            </>
+          )}
+          <InfoTip
+            label="두 방식 모두 주거비는 따로 더합니다. 패널 기준은 전국 평균이라 이 가구의 소비 수준과 다를 수 있어 기본값을 「은퇴 직전 70%」로 두었습니다."
+            sources={[노후기준.출처id]}
+          />
+        </p>
 
         {/* 공적연금 추정 */}
         <div className={s.grid} style={{ gap: "0 32px" }}>
           {(
             [
               ["국민연금 (남편)", 국민연금추정액, 연금override.국민, (v: number | null) => set연금override({ 국민: v })],
-              ["공무원연금 (아내)", 공무원연금추정액, 연금override.공무원, (v: number | null) => set연금override({ 공무원: v })],
+              [
+                "공무원연금 (아내)",
+                보수적연금 ? 공무원연금보수적 : 공무원연금추정액,
+                연금override.공무원,
+                (v: number | null) => set연금override({ 공무원: v }),
+              ],
             ] as const
           ).map(([라벨, est, ov, set]) => (
             <div key={라벨}>
@@ -276,15 +344,45 @@ export default function Compare() {
               </Heading>
               <div className={s.detail}>
                 <span>
-                  추정 월액 ({est.개시연도}년 개시, 명목)
-                  <InfoTip label={est.산식} formula={est.산식} sources={라벨.startsWith("국민") ? ["S30", "S31"] : ["S32", "S33"]} />
+                  추정 월액 ({est.개시연도}년 개시)
+                  <InfoTip
+                    label={est.산식}
+                    formula={est.산식}
+                    sources={라벨.startsWith("국민") ? ["S30", "S31"] : ["S32", "S33"]}
+                  />
                 </span>
-                <b>{formatMan(est.월액명목)}</b>
+                <b>
+                  {formatMan(est.월액실질)}
+                  <small style={{ fontWeight: 500, color: "#6d7582" }}> (명목 {formatMan(est.월액명목)})</small>
+                </b>
               </div>
-              <div className={s.detail}>
-                <span>2026년 실질 가치</span>
-                <b>{formatMan(est.월액실질)}</b>
-              </div>
+
+              {라벨.startsWith("공무원") && (
+                <div className={u.scrollTable} style={{ marginTop: 6 }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>보수인상률 가정</th>
+                        <th>평균기준소득월액</th>
+                        <th>연금 월액 (실질)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr style={{ fontWeight: 보수적연금 ? 400 : 700 }}>
+                        <td>엑셀 v4 — {formatPct(input.보수인상률2028이후, 2)}</td>
+                        <td>{공무원연금추정액.항목[0]?.값}</td>
+                        <td>{formatMan(공무원연금추정액.월액실질)}</td>
+                      </tr>
+                      <tr style={{ fontWeight: 보수적연금 ? 700 : 400 }}>
+                        <td>보수적 — 물가와 동일 {formatPct(input.물가상승률, 2)}</td>
+                        <td>{공무원연금보수적.항목[0]?.값}</td>
+                        <td>{formatMan(공무원연금보수적.월액실질)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
               <details className={u.details}>
                 <summary>산식에 넣은 값 보기</summary>
                 <div className={u.scrollTable}>
@@ -302,7 +400,9 @@ export default function Compare() {
                           <td>{r.라벨}</td>
                           <td>{r.값}</td>
                           <td>
-                            <StatusBadge status={r.등급 === "1차확인" ? "확정" : r.등급 === "추정" ? "가정" : "확인필요"} />
+                            <StatusBadge
+                              status={r.등급 === "1차확인" ? "확정" : r.등급 === "추정" ? "가정" : "확인필요"}
+                            />
                           </td>
                         </tr>
                       ))}
@@ -310,6 +410,7 @@ export default function Compare() {
                   </table>
                 </div>
               </details>
+
               <label className={u.review} style={{ marginTop: 8 }}>
                 공단 예상연금 조회값으로 교체 (월, 명목)
                 <input
@@ -332,12 +433,19 @@ export default function Compare() {
         </div>
 
         <p className={s.note} style={{ marginTop: 6 }}>
-          두 값은 <b>산식으로 추정한 값</b>입니다. 실제 금액은 국민연금공단·공무원연금공단의 예상연금 조회값으로
-          교체해야 합니다 — 그래서 「확인필요」로 표시했습니다.
+          두 값은 <b>산식으로 추정한 값</b>입니다. 실제 금액은 공단 예상연금 조회값으로 교체해야 합니다 — 그래서
+          「확인필요」로 표시했습니다. 수령액에서 연금소득세와 지역가입자 건강보험료를 근사해 뺍니다
+          <InfoTip
+            label="연금소득공제(한도 900만 원)와 본인 기본공제 150만 원만 반영한 근사입니다. 건강보험료는 공적연금의 50%를 부과 소득으로 보고 계산했습니다."
+            formula="실수령 = 총연금 − 연금소득세 − 건강보험료"
+          />
+          <StatusBadge status="가정" />
         </p>
 
         {/* 은퇴 후 시뮬레이션 */}
-        <Heading tag="DRAWDOWN" title={`은퇴 후 자산 추이 — 남편 60세 → 90세 (${생활수준} 생활비)`} />
+        <Heading tag="DRAWDOWN" title="은퇴 후 자산 추이 — 남편 60세 → 90세">
+          <span className={s.muted}>2026년 실질 가치</span>
+        </Heading>
 
         <div className={u.slider}>
           <div>
@@ -355,55 +463,60 @@ export default function Compare() {
           />
         </div>
 
-        <RetirementChart 결과={노후} />
+        <RetirementChart 결과={노후} 물가상승률={input.물가상승률} />
 
         <div className={u.scrollTable}>
           <table>
             <thead>
               <tr>
                 <th>수익률</th>
-                <th>은퇴 시점 자산{노후충격 ? " (−20% 충격 후)" : ""}</th>
+                <th>은퇴 시점 자산</th>
                 <th>자산 소진 나이</th>
-                <th>90세 잔액</th>
+                <th>90세 잔액 (실질)</th>
+                <th>90세 잔액 (명목)</th>
               </tr>
             </thead>
             <tbody>
               {노후.map((r) => (
                 <tr key={r.수익률}>
                   <td>{formatPct(r.수익률, 0)}</td>
-                  <td>{formatKRW(r.은퇴시점자산)}</td>
+                  <td>{formatKRW(r.은퇴시점자산실질)}</td>
                   <td className={r.소진나이 !== null ? u.neg : u.pos}>
                     {r.소진나이 !== null ? `${r.소진나이}세` : "소진되지 않음"}
                   </td>
-                  <td className={r.최종잔액 < 0 ? u.neg : u.pos}>{formatKRW(r.최종잔액)}</td>
+                  <td className={r.최종잔액실질 < 0 ? u.neg : u.pos}>{formatKRW(r.최종잔액실질)}</td>
+                  <td className={u.muted}>{formatKRW(r.최종잔액)}</td>
                 </tr>
               ))}
               <tr style={{ fontWeight: 700, background: "#f7f9fd" }}>
                 <td>{formatPct(투자수익률, 2)} — 선택</td>
-                <td>{formatKRW(선택노후.은퇴시점자산)}</td>
+                <td>{formatKRW(선택노후.은퇴시점자산실질)}</td>
                 <td className={선택노후.소진나이 !== null ? u.neg : u.pos}>
                   {선택노후.소진나이 !== null ? `${선택노후.소진나이}세` : "소진되지 않음"}
                 </td>
-                <td className={선택노후.최종잔액 < 0 ? u.neg : u.pos}>{formatKRW(선택노후.최종잔액)}</td>
+                <td className={선택노후.최종잔액실질 < 0 ? u.neg : u.pos}>{formatKRW(선택노후.최종잔액실질)}</td>
+                <td>{formatKRW(선택노후.최종잔액)}</td>
               </tr>
             </tbody>
           </table>
         </div>
 
         <details className={u.details}>
-          <summary>연도별 상세 보기 (수익률 {formatPct(투자수익률, 2)})</summary>
+          <summary>연도별 상세 보기 (수익률 {formatPct(투자수익률, 2)}) — 금액은 명목</summary>
           <div className={u.scrollTable}>
             <table>
               <thead>
                 <tr>
                   <th>연도</th>
                   <th>나이(남/여)</th>
-                  <th>필요 생활비</th>
+                  <th>생활비</th>
+                  <th>주거비</th>
                   <th>국민연금</th>
                   <th>공무원연금</th>
-                  <th>아내 근로소득</th>
+                  <th>세금·건보</th>
+                  <th>아내 근로</th>
                   <th>인출액</th>
-                  <th>기말 잔액</th>
+                  <th>기말 잔액 (실질)</th>
                 </tr>
               </thead>
               <tbody>
@@ -414,11 +527,13 @@ export default function Compare() {
                       {r.남편나이} / {r.아내나이}
                     </td>
                     <td>{formatKRW(r.필요생활비)}</td>
+                    <td>{formatKRW(r.주거비)}</td>
                     <td>{formatKRW(r.국민연금)}</td>
                     <td>{formatKRW(r.공무원연금)}</td>
+                    <td className={u.neg}>{formatKRW(r.연금공제)}</td>
                     <td>{formatKRW(r.아내근로소득)}</td>
                     <td className={r.인출액 > 0 ? u.neg : u.pos}>{formatKRW(r.인출액)}</td>
-                    <td className={r.기말잔액 < 0 ? u.neg : u.pos}>{formatKRW(r.기말잔액)}</td>
+                    <td className={r.기말잔액실질 < 0 ? u.neg : u.pos}>{formatKRW(r.기말잔액실질)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -427,11 +542,10 @@ export default function Compare() {
         </details>
 
         <p className={s.note} style={{ marginTop: 14 }}>
-          필요 생활비는 부부 {생활수준} 월 {formatMan(생활수준 === "적정" ? 노후기준.적정월생활비 : 노후기준.최소월생활비)}{" "}
-          (2026년 현재가치)에 물가 {formatPct(input.물가상승률, 0)}를 얹어 명목화했습니다. 은퇴는 남편{" "}
-          {노후기준.남편은퇴나이}세(가정)·아내 {노후기준.아내은퇴나이}세(교원 정년), 연금 개시는 둘 다{" "}
-          {노후기준.연금개시나이}세입니다.
-          <InfoTip label={노후기준.출처} sources={[노후기준.출처id]} />
+          은퇴 후에도 <b>{selected} 주거비가 계속 나갑니다</b> — 2년마다 보증금·월세 {formatPct(input.갱신인상률, 0)}{" "}
+          인상, 전세대출은 이자만. 은퇴 첫해({선택노후.연도별[0]?.연도}년) 주거비{" "}
+          {formatKRW(선택노후.연도별[0]?.주거비 ?? 0)}(명목)입니다. 은퇴는 남편 {노후기준.남편은퇴나이}세(가정)·아내{" "}
+          {노후기준.아내은퇴나이}세(교원 정년), 연금 개시는 둘 다 {노후기준.연금개시나이}세입니다.
         </p>
 
         <details className={u.details}>
@@ -458,9 +572,10 @@ export default function Compare() {
         </details>
 
         <p className={s.note}>
-          <b>연금저축·IRP 납입 시점</b> — {selected} 기준 적자 연도는{" "}
+          <b>연금 3층 가운데 1층(공적연금)만 넣은 결과입니다.</b> 퇴직연금(DB/DC)·연금저축·IRP·주택연금은
+          빠져 있어 실제 노후 자금은 이보다 많을 수 있습니다. {selected} 기준 적자 연도는{" "}
           {적자.length ? <b className={u.neg}>{적자.join("·")}년</b> : "없습니다"}
-          {적자.length ? "입니다. 이 해를 피해 납입을 시작하세요." : "."} 수익률 0·3·5·7%는 비교용 가정이며 수익을
+          {적자.length ? "이라, 이 해를 피해 납입을 시작하세요." : "."} 수익률 0·3·5·7%는 비교용 가정이며 수익을
           보장하지 않습니다.
         </p>
       </section>

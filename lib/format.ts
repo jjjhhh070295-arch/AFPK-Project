@@ -36,6 +36,14 @@ export function formatPct(비율: number, 소수 = 1): string {
   return `${(비율 * 100).toFixed(소수)}%`;
 }
 
+/**
+ * 장기 금액 표기 — 2026년 실질 가치를 앞에, 명목을 괄호에 둔다.
+ * 2054~2084년 금액을 명목으로만 보면 물가 때문에 과대해 보인다.
+ */
+export function formatReal(실질: number, 명목: number): string {
+  return `${formatKRW(실질)} (명목 ${formatKRW(명목)})`;
+}
+
 /** 금액을 지표 카드용으로 쪼갠다: { value: "1억 1,746", unit: "만 원" } */
 export function splitKRW(원: number): { value: string; unit: string } {
   const full = formatKRW(원, { 단위생략: true });

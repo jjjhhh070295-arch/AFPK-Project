@@ -10,6 +10,8 @@ import { 신생아특례 } from "../lib/calc/improve";
 import {
   공무원연금추정,
   국민연금추정,
+  보수적입력,
+  type 생활비방식,
   type 생활수준,
   type 연금추정,
 } from "../lib/calc/retirement";
@@ -37,9 +39,17 @@ export type PlanState = {
   /** 은퇴 직전 −20% 충격 적용 여부 */
   노후충격: boolean;
   set노후충격: (v: boolean) => void;
-  /** 노후 생활 수준 — 적정 / 최소 */
+  /** 노후 생활 수준 — 적정 / 최소 (「패널」 방식일 때만 쓰인다) */
   생활수준: 생활수준;
   set생활수준: (v: 생활수준) => void;
+  /** 필요 생활비를 잡는 방식 — 패널 기준 / 은퇴 직전 70% */
+  생활비방식: 생활비방식;
+  set생활비방식: (v: 생활비방식) => void;
+  /** 교원 보수인상률을 물가로 낮춘 보수적 연금 */
+  보수적연금: boolean;
+  set보수적연금: (v: boolean) => void;
+  /** 보수적 가정으로 계산한 공무원연금 (민감도 비교용) */
+  공무원연금보수적: 연금추정;
 
   /** 공적연금 추정치 (산식 결과) */
   국민연금추정액: 연금추정;
@@ -63,6 +73,8 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   const [투자수익률, set투자수익률] = useState(0.03);
   const [노후충격, set노후충격] = useState(false);
   const [생활수준, set생활수준] = useState<생활수준>("적정");
+  const [생활비방식, set생활비방식] = useState<생활비방식>("직전70");
+  const [보수적연금, set보수적연금] = useState(false);
   const [연금override, set연금overrideState] = useState<{ 국민: number | null; 공무원: number | null }>({
     국민: null,
     공무원: null,
@@ -81,6 +93,8 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
         set투자수익률(0.03);
         set노후충격(false);
         set생활수준("적정");
+        set생활비방식("직전70");
+        set보수적연금(false);
         set연금overrideState({ 국민: null, 공무원: null });
       },
       changed,
@@ -96,15 +110,31 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
       set노후충격,
       생활수준,
       set생활수준,
+      생활비방식,
+      set생활비방식,
+      보수적연금,
+      set보수적연금,
       국민연금추정액: 국민연금추정(input),
       공무원연금추정액: 공무원연금추정(input),
+      공무원연금보수적: 공무원연금추정(보수적입력(input)),
       연금override,
       set연금override: (patch) => set연금overrideState((prev) => ({ ...prev, ...patch })),
       equity: 결혼시점자기자금(input),
       housing: 주거조달(input),
       cashflow: 현금흐름(input),
     };
-  }, [input, selected, 대환적용, 대환금리, 투자수익률, 노후충격, 생활수준, 연금override]);
+  }, [
+    input,
+    selected,
+    대환적용,
+    대환금리,
+    투자수익률,
+    노후충격,
+    생활수준,
+    생활비방식,
+    보수적연금,
+    연금override,
+  ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
