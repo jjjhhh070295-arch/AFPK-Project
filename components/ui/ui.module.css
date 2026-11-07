@@ -1,0 +1,538 @@
+/* Phase 3 에서 추가한 공통 UI. 기존 preview.module.css 의 톤을 따른다. */
+
+/* --- 1~6단계 진행 표시 --- */
+.stepper {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  background: #fff;
+  border: 1px solid #e8edf4;
+  border-radius: 12px;
+  padding: 8px;
+  margin-bottom: 22px;
+  overflow-x: auto;
+}
+.step {
+  flex: 1 1 0;
+  min-width: 118px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  text-align: left;
+  color:#606e81;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+.step:hover {
+  background: #f4f7fc;
+}
+.step b {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #eef2f8;
+  color:#6d7582;
+  font-size: 11px;
+  font-weight: 700;
+}
+.step span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+.step small {
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  color:#6e7580;
+  font-weight: 600;
+}
+.stepCurrent {
+  background: #edf3ff;
+  color: #285bd3;
+}
+.stepCurrent b {
+  background: #285bd3;
+  color: #fff;
+}
+.stepCurrent small {
+  color:#576d99;
+}
+.stepDone b {
+  background: #d9e4f8;
+  color:#3b67bd;
+}
+
+/* --- 수치 옆 ⓘ 툴팁 --- */
+.tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: 5px;
+}
+.tipBtn {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid #c9d4e4;
+  color:#6d7582;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  cursor: help;
+}
+.tipBtn:hover,
+.tipBtn:focus-visible {
+  border-color: #285bd3;
+  color: #285bd3;
+}
+.tipBody {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 290px;
+  background: #182c4b;
+  color: #e7edf8;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: -0.2px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  box-shadow: 0 10px 28px rgba(24, 44, 75, 0.22);
+  z-index: 60;
+  white-space: normal;
+  text-align: left;
+}
+.tipBody::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #182c4b;
+}
+.tipBody code {
+  display: block;
+  margin-top: 6px;
+  font-family: "Consolas", "Menlo", monospace;
+  font-size: 10.5px;
+  color: #a9c2ee;
+  word-break: break-all;
+}
+.tipBody a {
+  color: #9dbcf2;
+  text-decoration: underline;
+}
+.tipSources {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(231, 237, 248, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* --- 상태 배지 --- */
+.status {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.s확정 {
+  background: #e4f2ea;
+  color:#2d7854;
+}
+.s공식 {
+  background: #e7edf8;
+  color:#3b67bd;
+}
+.s통계 {
+  background: #e7edf8;
+  color:#3b67bd;
+}
+.s가정 {
+  background: #fdf1dd;
+  color:#90641b;
+}
+.s확인필요 {
+  background: #fbe6e6;
+  color: #ab4040;
+}
+.s미확정 {
+  background: #fdf1dd;
+  color:#90641b;
+}
+.s설계중 {
+  background: #ece7f8;
+  color: #6a4fbd;
+}
+
+/* "v5 반영 예정" 배지 */
+.v5 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #fdf1dd;
+  color:#90641b;
+  white-space: nowrap;
+}
+
+/* --- 대출 고지 문구 --- */
+.disclaimer {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: #f0f3f8;
+  border: 1px solid #e0e7f1;
+  border-radius: 10px;
+  padding: 13px 15px;
+  margin-top: 20px;
+  color:#606e81;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+.disclaimer b {
+  flex: none;
+  color: #4b5d78;
+  font-weight: 700;
+}
+
+/* --- 출처 각주 목록 --- */
+.footnotes {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 11.5px;
+  color:#606e81;
+  line-height: 1.6;
+}
+.footnotes li {
+  display: flex;
+  gap: 9px;
+}
+.footnotes b {
+  flex: none;
+  color:#6d7582;
+  font-weight: 700;
+  font-size: 10.5px;
+  padding-top: 1px;
+}
+.footnotes a {
+  color: #4771cc;
+  /* 색만으로 링크를 구분하지 않는다 (WCAG 1.4.1) */
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+.footnotes a:hover {
+  color: #2c51a4;
+}
+
+/* --- 수치 강조 --- */
+.pos {
+  color:#2d7854;
+}
+.neg {
+  color: #c04949;
+}
+
+/* --- 차트 --- */
+.chartBox {
+  width: 100%;
+  height: 320px;
+  margin-top: 6px;
+}
+.chartLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 14px 0 2px;
+  font-size: 11.5px;
+  color:#606e81;
+}
+.chartLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.chartLegend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.chartToggle {
+  display: inline-flex;
+  gap: 4px;
+  background: #f0f3f8;
+  border-radius: 8px;
+  padding: 3px;
+}
+.chartToggle button {
+  font-size: 11.5px;
+  font-weight: 600;
+  color:#606e81;
+  padding: 6px 13px;
+  border-radius: 6px;
+}
+.chartToggle .on {
+  background: #fff;
+  color: #285bd3;
+  box-shadow: 0 1px 3px rgba(24, 44, 75, 0.08);
+}
+
+/* --- 워터폴 --- */
+.waterfall {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+.wfRow {
+  display: grid;
+  grid-template-columns: 1fr 140px 112px;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 2px;
+  border-bottom: 1px solid #f0f3f8;
+  font-size: 12.5px;
+}
+.wfRow:last-child {
+  border-bottom: 0;
+}
+.wfLabel {
+  color: #4b5d78;
+  font-weight: 600;
+}
+.wfBar {
+  height: 9px;
+  border-radius: 3px;
+  background: #eef2f8;
+  position: relative;
+  overflow: hidden;
+}
+.wfBar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  display: block;
+}
+.wfAmount {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.wfTotal {
+  display: grid;
+  grid-template-columns: 1fr 140px 112px;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 14px 2px 2px;
+  border-top: 2px solid #182c4b;
+  font-size: 14px;
+}
+.wfTotal b:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- 핵심 진단 배너 --- */
+.banner {
+  display: flex;
+  gap: 15px;
+  align-items: flex-start;
+  background: linear-gradient(135deg, #fdf3f3, #fdf8f4);
+  border: 1px solid #f3dede;
+  border-radius: 14px;
+  padding: 20px 22px;
+  margin-bottom: 22px;
+}
+.banner > span {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #c04949;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+.banner h3 {
+  font-size: 16px;
+  font-weight: 800;
+  color: #8f3535;
+  margin-bottom: 7px;
+  letter-spacing: -0.4px;
+}
+.banner p {
+  font-size: 12.5px;
+  color: #8a6060;
+  line-height: 1.7;
+}
+
+/* --- 접히는 표 --- */
+.details summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color:#4771cc;
+  padding: 12px 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.details summary::-webkit-details-marker {
+  display: none;
+}
+.details summary::after {
+  content: "⌄";
+  font-size: 14px;
+}
+.details[open] summary::after {
+  content: "⌃";
+}
+.scrollTable {
+  overflow-x: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+.scrollTable table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.scrollTable th,
+.scrollTable td {
+  padding: 9px 10px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid #f0f3f8;
+}
+.scrollTable th:first-child,
+.scrollTable td:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: #fff;
+  font-weight: 600;
+  color: #4b5d78;
+}
+.scrollTable thead th {
+  color:#6d7582;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  font-weight: 700;
+  border-bottom: 1px solid #e3e9f2;
+}
+.scrollTable tbody tr:hover td {
+  background: #fafbfe;
+}
+.scrollTable tbody tr:hover td:first-child {
+  background: #fafbfe;
+}
+
+/* --- 규제 칩 --- */
+.regChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 4px;
+}
+.regChips span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4b5d78;
+  background: #f0f3f8;
+  border: 1px solid #e3e9f2;
+  padding: 6px 11px;
+  border-radius: 7px;
+}
+
+/* --- 슬라이더 --- */
+.slider {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12px;
+  color: #4b5d78;
+  font-weight: 600;
+  margin: 6px 0 14px;
+}
+.slider > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.slider b {
+  color: #285bd3;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.slider input[type="range"] {
+  width: 100%;
+  accent-color: #285bd3;
+}
+
+/* --- 체크 토글 --- */
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: #4b5d78;
+  font-weight: 600;
+  cursor: pointer;
+}
+.toggleRow input {
+  width: 16px;
+  height: 16px;
+  accent-color: #285bd3;
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .wfRow,
+  .wfTotal {
+    grid-template-columns: 1fr 96px;
+  }
+  .wfBar {
+    display: none;
+  }
+  .stepper {
+    padding: 6px;
+  }
+  .step {
+    min-width: 104px;
+  }
+}

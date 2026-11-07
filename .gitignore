@@ -28,3 +28,13 @@ next-env.d.ts
 
 # KOSIS 원자료
 kosis_data/
+
+# 원본 자료 (저장소에 넣지 않는다)
+*.xlsx
+*.xlsm
+*.docx
+*.pdf
+.env*
+
+# next dev 가 매번 다시 만드는 파일
+AGENTS.md

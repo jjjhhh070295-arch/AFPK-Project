@@ -1,0 +1,200 @@
+"use client";
+import { persona } from "../../lib/data/persona";
+import { 변경트리거, 재무목표, 점검주기 } from "../../lib/data/checklist";
+import { 신생아특례대환 } from "../../lib/calc/improve";
+import { 연금세액공제한도, 적자연도 } from "../../lib/calc/retirement";
+import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
+import { usePlan } from "../PlanContext";
+import s from "../preview/preview.module.css";
+import u from "../ui/ui.module.css";
+import Icon from "../ui/Icon";
+import Heading from "../ui/Heading";
+import Disclaimer, { SourceList } from "../ui/Disclaimer";
+import { StatusBadge } from "../ui/Badges";
+
+/** 6단계 — 설계안 점검 */
+export default function Report() {
+  const { input, equity, housing, cashflow, selected, 대환적용 } = usePlan();
+  const 조달 = housing[selected];
+  const sc = cashflow.시나리오[selected];
+  const 개선 = 신생아특례대환(input);
+  const 적자 = 적자연도(input, selected);
+  const 납입시작 = (적자.at(-1) ?? input.시작연도 - 1) + 1;
+
+  const 절 = [
+    {
+      n: "01",
+      t: "고객 상황과 목표",
+      d: `${persona.고객명}(${persona.고객코드}). ${input.결혼까지개월}개월 뒤 결혼을 앞둔 맞벌이 커플입니다. 남편 ${input.남편나이}세 사기업 사무직, 아내 ${input.아내나이}세 교사 ${input.아내호봉2026}호봉. 결혼 비용 ${formatKRW(input.결혼비용)}과 희망 주택 가격 ${formatEok(input.희망매매가)}을 바탕으로 주거 대안을 비교했습니다.`,
+    },
+    {
+      n: "02",
+      t: "현재 재무 현황과 진단",
+      d: `금융자산 ${formatKRW(equity.현재금융자산)}, 부채 0(차량 할부 확인 필요). 결혼 비용과 비상자금을 반영한 주거 투입 가능 자기자금은 ${formatKRW(equity.합계)}입니다. 핵심 진단은 ${formatEok(input.희망매매가)} 매수가 자기자금 ${formatEok(housing.매수.미해결부족분)} 부족으로 10년 내 어렵다는 점입니다.`,
+    },
+    {
+      n: "03",
+      t: "선택한 주거 계획",
+      d: `${selected}안을 설계안으로 선택했습니다. 보증금 ${formatKRW(조달.필요액)}, 주 대출 ${formatKRW(조달.주대출실행액)}${조달.신용대출 > 0 ? `, 신용대출 ${formatKRW(조달.신용대출)}` : ""}. 결혼 첫해 월 주거비·상환 ${formatMan(조달.월주거비합계)}으로 세후 월소득의 ${formatPct(조달.세후월소득대비)}입니다. 10년 중 최저 월 여유는 ${sc.최저연도}년 ${formatMan(sc.최저월여유)}, 10년 누적 여유는 ${formatKRW(sc.최종누적여유)}입니다.${대환적용 && 개선.적용가능 && selected === "반전세" ? ` 첫째 출산(${개선.대환연도}) 후 신생아 특례 버팀목으로 대환해 연 이자를 약 ${formatKRW(개선.연이자절감)} 줄이는 안을 포함했습니다.` : ""}`,
+    },
+    {
+      n: "04",
+      t: "실행 계획",
+      d: `2026년 11월에 고객 확인 12항목을 정리하고, ${input.시작연도}년 4월 결혼·혼인신고 시 양가 증여 ${formatKRW(input.양가증여)}을 혼인공제 기한 안에 수령합니다. 같은 시점에 ${selected} 계약과 대출을 실행하고, ${input.첫째출생연도}년 첫째 출산 이후 대환 가능성을 점검합니다. 연금저축·IRP 납입은 적자 연도(${적자.join("·")}년)를 피해 ${납입시작}년부터 시작하고, 세액공제 한도는 1인당 연금저축 ${formatKRW(연금세액공제한도.연금저축_1인)}·IRP 합산 ${formatKRW(연금세액공제한도.합산_1인)}이라 부부가 각자 명의로 나눠 넣습니다.`,
+    },
+    {
+      n: "05",
+      t: "점검 주기와 변경 트리거",
+      d: `${점검주기}. 아래 사건이 생기면 설계를 다시 봅니다 — ${변경트리거.join(", ")}.`,
+    },
+    {
+      n: "06",
+      t: "계산 가정과 참고자료",
+      d: `모든 수치는 「AFPK_페르소나_현금흐름표_v4.xlsx」의 셀 수식을 그대로 옮겨 계산한 결과이며, 엑셀 캐시값과 ±1만 원 안에서 대조했습니다(docs/VERIFICATION.md). 세법은 2026년 기준을 10년 고정하고 카드·월세·자녀 세액공제는 반영하지 않았습니다(보수적). 투자수익은 10년 현금흐름에 넣지 않았습니다. 기준일 ${persona.기준일}.`,
+    },
+  ];
+
+  return (
+    <>
+      <div className={s.actions}>
+        <span>선택한 설계안({selected}) 기준으로 정리한 리포트입니다.</span>
+        <button type="button" className={s.primary} onClick={() => window.print()}>
+          인쇄 · PDF로 저장 <Icon kind={5} size={16} />
+        </button>
+      </div>
+
+      <article className={s.report}>
+        <header>
+          <span className={s.eyebrow}>LIFEPLAN AI · FINANCIAL PLAN</span>
+          <span>{persona.고객코드}</span>
+        </header>
+        <h2>
+          우리의 새로운 시작을 위한
+          <br />
+          생애주기 재무설계
+        </h2>
+        <p>
+          결혼 준비기 · 맞벌이 커플 · {persona.기준일} 기준 자료 · 설계안 {selected}
+        </p>
+
+        <div className={s.reportSummary}>
+          <Icon kind={7} size={32} />
+          <div>
+            <b>
+              {input.남편나이}세 직장인 &amp; {input.아내나이}세 교사
+            </b>
+            <p>결혼 · 첫 집 마련 · 두 자녀 계획</p>
+          </div>
+        </div>
+
+        {절.map((x) => (
+          <section key={x.n}>
+            <span>{x.n}</span>
+            <div>
+              <h3>{x.t}</h3>
+              <p>{x.d}</p>
+            </div>
+          </section>
+        ))}
+
+        <footer>
+          라이프플랜 AI <span>AFPK 영 플래너 챌린지 2026 · {persona.고객명}</span>
+        </footer>
+      </article>
+
+      <div className={s.grid}>
+        <section className={s.panel}>
+          <Heading tag="REVIEW CYCLE" title="점검 주기" />
+          <p className={s.note} style={{ marginBottom: 14 }}>
+            {점검주기}
+          </p>
+          <div className={s.checks}>
+            {변경트리거.map((t) => (
+              <div key={t}>
+                <i />
+                <span>{t}</span>
+                <small>변경 트리거</small>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className={s.panel}>
+          <Heading tag="GOAL STATUS" title="재무목표 상태" />
+          {재무목표.map((g) => (
+            <div className={s.detail} key={g.순서}>
+              <span>
+                {g.순서}. {g.목표}
+              </span>
+              <b>
+                <StatusBadge status={g.순서 === 2 ? "확정" : g.상태} />
+              </b>
+            </div>
+          ))}
+          <p className={s.note}>
+            신혼집 목표는 4단계에서 {selected}안을 고르면서 금액이 확정됩니다 — 보증금{" "}
+            {formatKRW(조달.필요액)}.
+          </p>
+        </section>
+      </div>
+
+      <section className={s.panel}>
+        <Heading tag="KEY NUMBERS" title="한눈에 보는 숫자" />
+        <div className={u.scrollTable}>
+          <table>
+            <thead>
+              <tr>
+                <th>지표</th>
+                <th>전세</th>
+                <th>반전세</th>
+                <th>월세</th>
+                <th>매수</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ["주 대출 실행액", (k: "전세" | "반전세" | "월세" | "매수") => formatKRW(housing[k].주대출실행액)],
+                  ["신용대출", (k) => formatKRW(housing[k].신용대출)],
+                  ["미해결 부족분", (k) => formatKRW(housing[k].미해결부족분)],
+                  ["첫해 월 주거비", (k) => formatMan(housing[k].월주거비합계)],
+                  [
+                    "첫해 월 여유",
+                    (k) => (k === "매수" ? "—" : formatMan(cashflow.시나리오[k].첫해월여유)),
+                  ],
+                  [
+                    "10년 최저 월 여유",
+                    (k) => (k === "매수" ? "—" : formatMan(cashflow.시나리오[k].최저월여유)),
+                  ],
+                  [
+                    "10년 누적 여유",
+                    (k) => (k === "매수" ? "—" : formatKRW(cashflow.시나리오[k].최종누적여유)),
+                  ],
+                  ["조달 시나리오 판정", (k) => housing[k].판정],
+                ] as [string, (k: "전세" | "반전세" | "월세" | "매수") => string][]
+              ).map(([라벨, get]) => (
+                <tr key={라벨}>
+                  <td>{라벨}</td>
+                  {(["전세", "반전세", "월세", "매수"] as const).map((k) => (
+                    <td key={k} style={{ fontWeight: k === selected ? 700 : undefined }}>
+                      {get(k)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className={s.panel}>
+        <Heading tag="SOURCES" title="출처 목록">
+          <span className={s.muted}>확인일 {persona.기준일}</span>
+        </Heading>
+        <SourceList />
+      </section>
+
+      <Disclaimer />
+    </>
+  );
+}
