@@ -365,7 +365,58 @@ law.go.kr 과 nps.or.kr 일부 페이지가 자바스크립트 렌더링이거�
 
 ---
 
-## 7. 확인 방법
+## 7. 배포 준비 (Vercel)
+
+**배포 가능합니다.** 클린 환경(`node_modules`·`.next` 삭제 → `npm ci` → `npm run build`)에서
+통과했고, 환경변수·백엔드·DB 가 하나도 없습니다.
+
+### 빌드 결과 — 전부 정적
+
+| 라우트 | 종류 |
+|---|---|
+| `/` | ○ Static (프리렌더) |
+| `/_not-found` | ○ Static |
+| `/icon.svg` | ○ Static |
+
+**동적 라우트(ƒ) 0건**, `dynamicRoutes: 0`. 서버 런타임이 필요한 페이지가 없어 Vercel 에서
+전부 CDN 에 올라갑니다.
+
+### 설정
+
+| 항목 | 상태 |
+|---|---|
+| `engines.node` | **`>=20` 추가했습니다** (Vercel 이 이 값으로 Node 버전을 고릅니다) |
+| `vercel.json` | **만들지 않았습니다.** Vercel 이 Next.js 를 자동 인식해 빌드 명령·출력 경로·헤더를 `package.json` 과 `next.config.mjs` 에서 읽어 갑니다. 설정을 두 곳에 두면 어긋나기만 합니다 |
+| 환경변수 | **0건** — `process.env`·`NEXT_PUBLIC_`·`import.meta.env` 참조 코드가 없습니다 |
+| 보안 헤더 | `next build` 산출물 `.next/routes-manifest.json` 에 5건이 그대로 들어갔습니다(Vercel 이 읽는 파일). `npm start` 로 실제 응답 헤더도 확인했습니다 |
+
+확인한 헤더: `X-Robots-Tag: noindex, nofollow` · `X-Content-Type-Options: nosniff` ·
+`X-Frame-Options: DENY` · `Referrer-Policy: strict-origin-when-cross-origin` ·
+`Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`
+
+### 보안·개인정보 점검
+
+| 점검 | 결과 |
+|---|---|
+| 원본 xlsx / pdf / docx | 작업 트리에 없고 **커밋 이력에도 한 번도 없습니다**(`git log --all --diff-filter=A`). `.gitignore` 가 확장자로 막습니다 |
+| `.env` 파일 | 없음. `.gitignore` 에 `.env*` |
+| 주민번호·계좌번호·전화번호 패턴 | 정규식 검색 0건 |
+| 고객 식별 정보 | 가명 `김OO 부부` / 코드 `LP-2026-0004` 뿐입니다 |
+| `localStorage` | 읽기·쓰기 **모두 try/catch** (`Execution.tsx`). 저장이 막힌 환경에서도 화면은 그대로 동작하고, 화면에 그 사실을 안내합니다 |
+
+### 브랜치 규칙 (README 「배포」 절에 적었습니다)
+
+| 브랜치 | 배포 |
+|---|---|
+| `main` | **Production** — 고정 도메인 |
+| `feature/*` · `chore/*` · PR | **Preview** — 커밋마다 임시 URL |
+
+Vercel 프로젝트 설정의 *Settings → Git → Production Branch* 를 `main` 으로 둡니다(기본값).
+**`main` 에 머지되는 것만 Production 이 됩니다.** 이 PR 은 머지하지 않았으니 지금은 Preview 로만 뜹니다.
+
+---
+
+## 8. 확인 방법
 
 ```bash
 git fetch && git checkout feature/calc-engine

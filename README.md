@@ -134,11 +134,43 @@ cf.시나리오.반전세.최저월여유;      // -624,919
 
 ## 배포
 
-Vercel 에 그대로 올라갑니다. 정적으로 프리렌더되는 페이지뿐이라 별도 설정(`vercel.json`)이 필요 없고,
-환경변수도 없습니다.
+Vercel 에 그대로 올라갑니다. **환경변수가 하나도 없고**(`process.env` 참조 코드 0건),
+백엔드·DB·외부 API 를 쓰지 않습니다. `vercel.json` 은 **두지 않았습니다** — Vercel 이 Next.js 를
+자동으로 알아보고, 빌드 명령·출력 경로·응답 헤더를 모두 `package.json` 과 `next.config.mjs` 에서
+읽어 가기 때문입니다. 설정을 두 곳에 두면 어긋나기만 합니다.
+
+### Vercel 에 올리는 순서
+
+1. [vercel.com/new](https://vercel.com/new) → **Import Git Repository** → 이 저장소 선택.
+2. Framework Preset 이 **Next.js** 로 잡히는지만 확인하고 나머지는 손대지 않습니다.
+   Build Command `next build`, Output Directory `.next`, Install Command `npm ci` 가 기본값입니다.
+3. Environment Variables 는 **비워 둡니다.**
+4. Node.js Version 은 `package.json` 의 `engines.node` (`>=20`) 를 따릅니다.
+5. Deploy.
+
+### 브랜치 규칙
+
+| 브랜치 | 배포 | URL |
+|---|---|---|
+| `main` | **Production** | 프로젝트 고정 도메인 (`<project>.vercel.app`) |
+| 그 밖의 모든 브랜치 (`feature/*`, `chore/*`) | **Preview** | 커밋마다 새로 생기는 임시 URL |
+| Pull Request | **Preview** | PR 에 봇이 링크를 댓글로 남깁니다 |
+
+Production Branch 는 Vercel 프로젝트 설정의 *Settings → Git → Production Branch* 에서 `main` 으로
+둡니다(기본값). 즉 **`main` 에 머지되는 것만 Production 이 되고**, 작업 브랜치는 Preview 로만 뜹니다.
+
+### 공개 범위
+
+응답마다 `X-Robots-Tag: noindex, nofollow` 가 붙어 검색엔진에 올라가지 않습니다
+(`next.config.mjs`). 가명 상담 사례지만 공개 URL 이므로 그대로 두세요.
+`X-Frame-Options: DENY` 로 다른 사이트가 iframe 으로 감싸는 것도 막습니다.
+이 헤더들은 Vercel 이 Next 의 `headers()` 설정을 그대로 적용하므로 로컬과 같게 동작합니다.
+
+### 로컬에서 프로덕션 빌드 확인
 
 ```bash
-npm run build && npm start
+npm ci
+npm run build && npm start   # http://localhost:3000
 ```
 
 ## 원본 자료
