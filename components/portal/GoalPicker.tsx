@@ -36,6 +36,7 @@ import {
   type MarriageDetails,
   type VehicleDetails,
 } from '@/lib/goals';
+import HousingLookup from './HousingLookup';
 import g from './goals.module.css';
 
 type Props = {
@@ -222,6 +223,7 @@ function HousingPanel({ goal, onChange }: { goal: FinancialGoal & { type: 'housi
           </select>
         </label>
       </div>
+      <HousingLookup goal={goal} onApply={(금액, source) => onChange({ ...goal, targetAmount: 금액, source })} />
       <CommonFields goal={goal} set={patch => onChange({ ...goal, ...patch } as FinancialGoal)} />
     </>
   );

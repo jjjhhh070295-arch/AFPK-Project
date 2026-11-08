@@ -132,12 +132,61 @@ cf.시나리오.반전세.최저월여유;      // -624,919
 - 6단계의 "인쇄 · PDF로 저장" 은 `window.print()` 를 부르고,
   `components/ui/print.css` 가 사이드바·버튼을 숨겨 A4 6쪽으로 정리합니다.
 
+## 환경변수
+
+`.env.example` 에 변수명과 발급 안내가 있습니다. 값을 쓰려면 `.env.local` 로 복사해서 채우세요.
+`.env*` 는 커밋하지 않습니다. 인증키는 **서버에서만** 읽고 브라우저·localStorage·로그에 넣지 않습니다.
+
+| 이름 | 용도 | 없으면 |
+|---|---|---|
+| `LIFEPLAN_SESSION_SECRET` | 로그인 세션 쿠키 HMAC 서명 키 | 프로세스마다 임의 키 → Vercel 에서 **임의 로그아웃**. 배포 환경에는 반드시 등록 |
+| `MOLIT_REAL_ESTATE_API_KEY` | 아파트 매매 실거래가 조회 | 개발 모드는 「데모 데이터」 배지가 붙은 fixture, 운영은 설정 안내 표시 |
+| `VEHICLE_MARKET_PROVIDER` | 자동차 시세 provider 선택 | `manual` 로 동작 |
+
+### 주택 시세 조회 (아파트 매매 실거래가)
+
+- 자료: 국토교통부_아파트 매매 실거래가 자료 — [활용신청](https://www.data.go.kr/data/15126469/openapi.do)
+  (상세 자료는 [15126468](https://www.data.go.kr/data/15126468/openapi.do))
+- 엔드포인트: `https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev`
+- 설정 순서
+  1. [data.go.kr](https://www.data.go.kr) 로그인 → 위 데이터에서 **활용신청**
+  2. 마이페이지 > 오픈API > 인증키에서 일반 인증키(Encoding) 복사
+  3. 로컬은 `.env.local` 의 `MOLIT_REAL_ESTATE_API_KEY`, Vercel 은 Settings > Environment Variables 에 등록
+- 호출 경로: 브라우저 → `GET /api/market/housing` (서버) → 공공데이터포털. 브라우저가 포털을 직접 부르지 않습니다.
+- 서버에서 지역코드(법정동코드 앞 5자리)·조회 기간(1~24개월, 기본 12)·전용면적을 검증하고
+  페이지 크기 1,000건·집계 5,000건 상한을 둡니다. 결과는 10분간 서버 메모리에 캐시하고 조회 기준시각을 함께 표시합니다.
+- 해제 신고된 거래는 집계에서 제외합니다. 대표 목표금액은 이상치 영향이 작은 **중간값**이고,
+  사용자가 거래를 고르거나 「중간값 적용」을 눌러야 목표금액과 `희망매매가`가 바뀝니다.
+- 거래 건수가 5건 미만이면 「표본이 적어 참고용」 경고를 띄웁니다.
+- ⚠ **응답 필드명 재확인 필요** — 포털 상세 페이지의 「출력결과」 표는 `header`·`body` 두 항목만 싣고
+  세부 필드를 문서에 담지 않습니다. `lib/market/housing.ts` 의 `FIELDS` 는 포털 활용가이드와 공개된
+  호출 예시에서 확인한 이름이며, 인증키를 발급한 뒤 **실제 응답 한 건으로 반드시 대조**해야 합니다.
+  그래서 조회 결과에는 '확인 필요' 배지를 붙여 둡니다.
+- 전세 조회는 아직 넣지 않았습니다. 매매 조회와 같은 구조로 추가할 수 있습니다.
+
+### 자동차 시세 조회
+
+자동차365는 시세를 **열람용 참고정보**로만 제공하고 일부 자료는 열람 외 제공을 제한합니다.
+허가되지 않은 HTML 크롤링·브라우저 자동화·비공개 API 역공학은 **구현하지 않았습니다.**
+
+지금 가능한 범위
+- `manual` provider — 신차/중고차, 제조사, 대표차명, 모델, 연식, 예상가격 직접 입력. 항상 동작합니다.
+- 자동차365 공식 조회 화면을 새 탭으로 여는 링크, 확인한 금액을 돌아와 입력하는 흐름.
+- `lib/market/vehicle.ts` 의 `VehicleMarketProvider` 인터페이스와 서버 Route Handler
+  (`/api/market/vehicle`). 환경변수 `VEHICLE_MARKET_PROVIDER` 로 provider 를 고릅니다.
+
+실시간 연동에 필요한 다음 작업
+1. 자동차365 또는 다른 기관에서 **시세 API 이용 허가와 인증정보**를 받습니다 (현재 공개 OpenAPI 없음).
+2. `VehicleMarketProvider` 를 구현한 provider 파일을 하나 추가합니다.
+3. 인증키 환경변수를 `.env.example` 과 배포 환경에 등록하고 `VEHICLE_MARKET_PROVIDER` 를 그 이름으로 바꿉니다.
+4. UI 는 그대로 씁니다 — provider 교체만으로 조회 결과가 들어옵니다.
+
 ## 배포
 
-Vercel 에 그대로 올라갑니다. **환경변수가 하나도 없고**(`process.env` 참조 코드 0건),
-백엔드·DB·외부 API 를 쓰지 않습니다. `vercel.json` 은 **두지 않았습니다** — Vercel 이 Next.js 를
+Vercel 에 그대로 올라갑니다. `vercel.json` 은 **두지 않았습니다** — Vercel 이 Next.js 를
 자동으로 알아보고, 빌드 명령·출력 경로·응답 헤더를 모두 `package.json` 과 `next.config.mjs` 에서
 읽어 가기 때문입니다. 설정을 두 곳에 두면 어긋나기만 합니다.
+환경변수는 위 「환경변수」 절을 따라 Vercel Settings 에 등록합니다.
 
 ### Vercel 에 올리는 순서
 

@@ -194,7 +194,107 @@
 
 .sourceNote { margin: 12px 0 0; font-size: 10.5px; color: #97a3b4; line-height: 1.75; }
 
+/* 시세 조회 */
+
+.lookup {
+  margin: 16px 0 0;
+  padding: 16px;
+  border: 1px solid #e3e9f3;
+  border-radius: 10px;
+  background: white;
+}
+
+.lookupError {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fdf5f5;
+  color: #a33a3a;
+  font-size: 11.5px;
+  line-height: 1.75;
+  font-weight: 600;
+}
+
+.lookupResult { margin-top: 14px; }
+
+.lookupHead { margin-bottom: 12px; }
+.lookupHead b { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #16202f; }
+.lookupHead small { display: block; margin-top: 6px; color: #7b8a9d; font-size: 10.5px; line-height: 1.8; }
+.lookupHead a { color: #2b55b8; }
+
+.demo {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #fdf3e3;
+  color: #90641b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.verify {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #eef3fd;
+  color: #2b55b8;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.stats > div {
+  padding: 11px 12px;
+  border: 1px solid #e8edf6;
+  border-radius: 8px;
+  background: #fbfcfe;
+}
+.stats small { display: block; color: #7b8a9d; font-size: 10px; margin-bottom: 4px; }
+.stats b { font-size: 12.5px; color: #16202f; }
+
+.warn {
+  margin: 0 0 12px;
+  padding: 11px 13px;
+  border-radius: 8px;
+  background: #fdf3e3;
+  color: #90641b;
+  font-size: 11.5px;
+  line-height: 1.75;
+  font-weight: 600;
+}
+
+.lookupActions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+
+.lookupScroll { overflow-x: auto; }
+
+.lookupTable { width: 100%; border-collapse: collapse; font-size: 11px; }
+.lookupTable th, .lookupTable td { padding: 8px 9px; text-align: left; white-space: nowrap; border-bottom: 1px solid #f0f3f8; }
+.lookupTable th { color: #7b8a9d; font-weight: 600; font-size: 10px; }
+.lookupTable tr[data-on='true'] { background: #f7faff; }
+
+.pick {
+  padding: 5px 9px;
+  border: 1px solid #dde4ef;
+  border-radius: 6px;
+  background: white;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  color: #2b55b8;
+  cursor: pointer;
+}
+.pick:hover { background: #eef3fd; }
+
+.lookupMore { margin-top: 12px; font-size: 11.5px; }
+.lookupMore summary { cursor: pointer; color: #5b6a7e; font-weight: 600; }
+
 @media (max-width: 1000px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+
   .cards { grid-template-columns: repeat(2, 1fr); }
   .row { grid-template-columns: repeat(2, 1fr); }
 }
