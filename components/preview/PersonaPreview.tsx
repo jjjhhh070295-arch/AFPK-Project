@@ -1,7 +1,11 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { logout } from "../../app/actions";
+import portal from "../portal/portal.module.css";
 
-import { PlanProvider, usePlan } from "../PlanContext";
+import { usePlan } from "../PlanContext";
 import s from "./preview.module.css";
 import Icon from "../ui/Icon";
 import Stepper from "../ui/Stepper";
@@ -31,15 +35,16 @@ function Screen({ active, go }: { active: number; go: (n: number) => void }) {
   }
 }
 
-function Shell() {
-  const [active, setActive] = useState(0);
-  const { selected, input } = usePlan();
+export default function PersonaPreview({ storageError }: { storageError: string | null }) {
+  const params = useSearchParams();
+  const [active, setActive] = useState(params.get("step") === "1" ? 1 : 0);
+  const { selected, input, client } = usePlan();
   const meta = steps[active]!;
 
   return (
     <div className={s.app}>
       <aside className={s.sidebar}>
-        <a href="/" className={s.logo}>
+        <Link href="/" className={s.logo}>
           <span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="M4 18V6m0 12h16M7 14l4-5 4 3 5-7" />
@@ -48,7 +53,8 @@ function Shell() {
           <div>
             LIFEPLAN<small>라이프플랜 AI</small>
           </div>
-        </a>
+        </Link>
+        <div className={portal.customerNav}><Link href="/">홈</Link><Link href="/clients">고객 목록</Link></div>
         <p className={s.workspace}>재무설계 6단계</p>
         <nav aria-label="재무설계 단계">
           {steps.map((t, i) => (
@@ -77,7 +83,7 @@ function Shell() {
           <span>
             AFPK 영 플래너 챌린지 <i />
           </span>
-          <p>모든 수치는 현금흐름표 v4 기준</p>
+          <p>고객 입력값과 공통 가정으로 계산</p>
         </div>
       </aside>
 
@@ -88,14 +94,17 @@ function Shell() {
           </div>
           <div className={s.account}>
             <span>{meta.제목}</span>
-            <i>김</i>
+            <i>{client.name.slice(0,1)}</i>
             <b>
-              김OO 부부<small>LP-2026-0004</small>
+              {client.name}<small>{client.id}</small>
             </b>
+            <form action={logout}><button className={s.button}>로그아웃</button></form>
           </div>
         </header>
 
         <main className={s.content}>
+          <div className={portal.customerNav} data-print="hide"><Link href="/clients">← 고객 목록</Link><Link href={`/clients/${client.id}/edit`}>고객 정보 수정</Link>{client.isExample && <b>예시 고객</b>}<span>{storageError ? "저장 확인 필요" : "이 브라우저에 자동 저장"}</span></div>
+          {storageError && <p className={portal.error} role="alert">{storageError}</p>}
           <Stepper active={active} go={setActive} />
 
           <div className={s.title}>
@@ -128,13 +137,5 @@ function Shell() {
         </main>
       </div>
     </div>
-  );
-}
-
-export default function PersonaPreview() {
-  return (
-    <PlanProvider>
-      <Shell />
-    </PlanProvider>
   );
 }

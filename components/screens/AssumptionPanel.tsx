@@ -1,7 +1,7 @@
 "use client";
 import { useId } from "react";
 
-import { assumptionOf, defaultInput, type PersonaInput } from "../../lib/data/persona";
+import { assumptionOf, type PersonaInput } from "../../lib/data/persona";
 import { 신생아특례 } from "../../lib/calc/improve";
 import { formatKRW, formatPct } from "../../lib/format";
 import { usePlan } from "../PlanContext";
@@ -82,10 +82,10 @@ const 필드들: 필드[] = [
 ];
 
 function Slider({ f }: { f: 필드 }) {
-  const { input, setInput } = usePlan();
+  const { input, setInput, client } = usePlan();
   const id = useId();
   const v = input[f.key] as number;
-  const 기본 = defaultInput[f.key] as number;
+  const 기본 = client.initialInput[f.key] as number;
   const 변경됨 = v !== 기본;
   const a = assumptionOf(f.key);
 
@@ -103,15 +103,15 @@ function Slider({ f }: { f: 필드 }) {
       <input
         id={id}
         type="range"
-        min={f.min}
-        max={f.max}
+        min={f.key === "첫째출생연도" ? input.시작연도 : f.key === "둘째출생연도" ? input.첫째출생연도 : Math.min(f.min, v)}
+        max={f.key === "첫째출생연도" ? input.둘째출생연도 : Math.max(f.max, v)}
         step={f.step}
         value={v}
         onChange={(e) => setInput({ [f.key]: Number(e.target.value) } as Partial<PersonaInput>)}
       />
       {변경됨 && (
         <small style={{ fontSize: 11, color: "#90641b", fontWeight: 600 }}>
-          엑셀 v4 기본값 {f.fmt(기본)} 에서 변경됨
+          등록 시 입력값 {f.fmt(기본)} 에서 변경됨
         </small>
       )}
     </div>
@@ -181,14 +181,14 @@ export default function AssumptionPanel() {
       <Heading tag="WHAT IF" title="가정값을 바꿔보기">
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           {변경수 > 0 && <span className={s.badge}>{변경수}개 변경됨</span>}
-          <button type="button" className={s.button} onClick={reset} disabled={변경수 === 0}>
-            엑셀 v4 기본값으로 되돌리기
+          <button type="button" className={s.button} onClick={reset} >
+            등록 시 입력값으로 되돌리기
           </button>
         </div>
       </Heading>
 
       <p className={s.note} style={{ marginBottom: 18 }}>
-        값을 바꾸면 3~6단계의 모든 화면이 즉시 다시 계산됩니다. 엑셀 v4 와 다른 값은 주황색으로 표시합니다.
+        값을 바꾸면 3~6단계의 모든 화면이 즉시 다시 계산됩니다. 등록 시 입력값과 다른 값은 주황색으로 표시합니다.
       </p>
 
       <div className={s.grid} style={{ gap: "0 36px" }}>

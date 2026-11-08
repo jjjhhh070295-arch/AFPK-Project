@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 
-import { persona } from "../../lib/data/persona";
 import { 상담범위 } from "../../lib/data/checklist";
 import { ruleBasedAdvisor } from "../../lib/advisor";
 import { formatKRW } from "../../lib/format";
@@ -15,7 +14,7 @@ import { SourceList } from "../ui/Disclaimer";
 
 /** 1단계 — 고객과의 관계 정립 */
 export default function Chat() {
-  const { input, equity } = usePlan();
+  const { input, equity, client } = usePlan();
   const 질문들 = ruleBasedAdvisor.질문목록();
   const [열린질문, set열린질문] = useState<string>(질문들[0]?.id ?? "");
 
@@ -27,22 +26,22 @@ export default function Chat() {
       <div className={s.grid}>
         <section className={s.panel}>
           <Heading tag="CLIENT PROFILE" title="고객 개요">
-            <span className={s.badge}>LP-2026-0004</span>
+            <span className={s.badge}>{client.id}</span>
           </Heading>
           <div className={s.profileIcon}>
             <Icon kind={7} size={29} />
           </div>
-          <h3>{persona.고객명} · 결혼을 준비하는 맞벌이 커플</h3>
+          <h3>{client.name} · 결혼을 준비하는 맞벌이 커플</h3>
           <p className={s.muted}>
-            남편 {input.남편나이}세 사기업 사무직 5년차 · 아내 {input.아내나이}세 교사 {input.아내호봉2026}호봉
+            남편 {input.남편나이}세 직장인 · 아내 {input.아내나이}세 교사 {input.아내호봉2026}호봉
           </p>
           {(
             [
-              ["결혼 예정", `${input.시작연도}년 4월 (${input.결혼까지개월}개월 뒤)`],
-              ["유입 경로", 상담범위.유입경로],
+              ["결혼 예정", `${input.시작연도}년 (${input.결혼까지개월}개월 뒤)`],
+              ["상담 목표", client.notes || "상담에서 확인 예정"],
               ["예정 결혼 비용", formatKRW(input.결혼비용)],
               ["주거 투입 가능 자기자금", formatKRW(equity.합계)],
-              ["기준일", persona.기준일],
+              ["기준일", new Date(client.updatedAt).toLocaleDateString("ko-KR")],
             ] as [string, string][]
           ).map(([k, v]) => (
             <div className={s.detail} key={k}>

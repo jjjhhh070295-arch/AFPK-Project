@@ -1,33 +1,34 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useMemo } from "react";
 
 import { defaultInput, type PersonaInput } from "../lib/data/persona";
 import { 결혼시점자기자금, type 자기자금 } from "../lib/calc/equity";
 import { 주거조달, type ScenarioKey, type 조달 } from "../lib/calc/housing";
 import { 현금흐름, type 현금흐름결과 } from "../lib/calc/cashflow";
-import { 신생아특례 } from "../lib/calc/improve";
+import { calculatePlan, defaultSettings, type ClientRecord } from "../lib/plan";
 import {
   공무원연금추정,
   공무원퇴직수당,
   국민연금추정,
   남편퇴직연금,
   보수적입력,
-  퇴직연금기본,
   type 생활비방식,
   type 생활수준,
   type 연금추정,
   type 퇴직급여,
   type 퇴직연금설정,
-  type 퇴직연금유형,
 } from "../lib/calc/retirement";
 
 export type PlanState = {
+  client: ClientRecord;
+  result: ReturnType<typeof calculatePlan>;
+  updateClient: (update: (client: ClientRecord) => ClientRecord) => void;
   input: PersonaInput;
   setInput: (patch: Partial<PersonaInput>) => void;
-  /** 엑셀 v4 기본값으로 되돌린다 */
+  /** 이 고객을 등록했을 때의 입력값으로 되돌린다 */
   reset: () => void;
-  /** 엑셀 v4 기본값과 달라진 항목 */
+  /** 이 고객의 등록 시 입력값과 달라진 항목 */
   changed: (keyof PersonaInput)[];
 
   /** 4단계에서 고른 설계안. 5·6단계가 이 값을 따른다. */
@@ -82,97 +83,36 @@ export type PlanState = {
 
 const Ctx = createContext<PlanState | null>(null);
 
-export function PlanProvider({ children }: { children: React.ReactNode }) {
-  const [input, setInputState] = useState<PersonaInput>(defaultInput);
-  const [selected, select] = useState<Exclude<ScenarioKey, "매수">>("반전세");
-  const [대환적용, set대환적용] = useState(true);
-  const [대환금리, set대환금리] = useState<number>(신생아특례.기본금리);
-  const [투자수익률, set투자수익률] = useState(0.03);
-  const [노후충격, set노후충격] = useState(false);
-  const [생활수준, set생활수준] = useState<생활수준>("적정");
-  const [생활비방식, set생활비방식] = useState<생활비방식>("직전70");
-  const [보수적연금, set보수적연금] = useState(false);
-  const [퇴직급여반영, set퇴직급여반영] = useState(true);
-  const [퇴직연금설정, set퇴직연금설정State] = useState<퇴직연금설정>({
-    유형: 퇴직연금기본.유형 as 퇴직연금유형,
-    적립률: 퇴직연금기본.적립률,
-    수익률: 퇴직연금기본.수익률,
-  });
-  const [연금override, set연금overrideState] = useState<{ 국민: number | null; 공무원: number | null }>({
-    국민: null,
-    공무원: null,
-  });
-
-  const value = useMemo<PlanState>(() => {
-    const changed = (Object.keys(defaultInput) as (keyof PersonaInput)[]).filter(
-      (k) => input[k] !== defaultInput[k],
-    );
-    return {
-      input,
-      setInput: (patch) => setInputState((prev) => ({ ...prev, ...patch })),
-      reset: () => {
-        setInputState(defaultInput);
-        set대환금리(신생아특례.기본금리);
-        set투자수익률(0.03);
-        set노후충격(false);
-        set생활수준("적정");
-        set생활비방식("직전70");
-        set보수적연금(false);
-        set퇴직급여반영(true);
-        set퇴직연금설정State({
-          유형: 퇴직연금기본.유형 as 퇴직연금유형,
-          적립률: 퇴직연금기본.적립률,
-          수익률: 퇴직연금기본.수익률,
-        });
-        set연금overrideState({ 국민: null, 공무원: null });
-      },
-      changed,
-      selected,
-      select,
-      대환적용,
-      set대환적용,
-      대환금리,
-      set대환금리,
-      투자수익률,
-      set투자수익률,
-      노후충격,
-      set노후충격,
-      생활수준,
-      set생활수준,
-      생활비방식,
-      set생활비방식,
-      보수적연금,
-      set보수적연금,
-      퇴직급여반영,
-      set퇴직급여반영,
-      퇴직연금설정,
-      set퇴직연금설정: (patch) => set퇴직연금설정State((prev) => ({ ...prev, ...patch })),
-      남편퇴직급여: 남편퇴직연금(input, 퇴직연금설정),
-      아내퇴직수당: 공무원퇴직수당(보수적연금 ? 보수적입력(input) : input),
-      국민연금추정액: 국민연금추정(input),
-      공무원연금추정액: 공무원연금추정(input),
-      공무원연금보수적: 공무원연금추정(보수적입력(input)),
-      연금override,
-      set연금override: (patch) => set연금overrideState((prev) => ({ ...prev, ...patch })),
-      equity: 결혼시점자기자금(input),
-      housing: 주거조달(input),
-      cashflow: 현금흐름(input),
-    };
-  }, [
-    input,
-    selected,
-    대환적용,
-    대환금리,
-    투자수익률,
-    노후충격,
-    생활수준,
-    생활비방식,
-    보수적연금,
-    퇴직급여반영,
-    퇴직연금설정,
-    연금override,
-  ]);
-
+export function PlanProvider({ children, client, onUpdate }: {
+  children: React.ReactNode; client: ClientRecord;
+  onUpdate: (update: (client: ClientRecord) => ClientRecord) => void;
+}) {
+  const { input, settings } = client;
+  const { selected, 대환적용, 대환금리, 투자수익률, 노후충격, 생활수준, 생활비방식, 보수적연금, 퇴직급여반영, 퇴직연금설정, 연금override } = settings;
+  const result = useMemo(() => calculatePlan(input, settings), [input, settings]);
+  const patchSettings = (patch: Partial<ClientRecord["settings"]>) => onUpdate(c => ({ ...c, settings: { ...c.settings, ...patch } }));
+  const value: PlanState = {
+    client, result, updateClient: onUpdate, input,
+    setInput: patch => onUpdate(c => ({ ...c, input: { ...c.input, ...patch } })),
+    reset: () => onUpdate(c => ({ ...c, input: { ...c.initialInput }, settings: defaultSettings() })),
+    changed: (Object.keys(defaultInput) as (keyof PersonaInput)[]).filter(k => input[k] !== client.initialInput[k]),
+    selected, select: selected => patchSettings({ selected }),
+    대환적용, set대환적용: 대환적용 => patchSettings({ 대환적용 }),
+    대환금리, set대환금리: 대환금리 => patchSettings({ 대환금리 }),
+    투자수익률, set투자수익률: 투자수익률 => patchSettings({ 투자수익률 }),
+    노후충격, set노후충격: 노후충격 => patchSettings({ 노후충격 }),
+    생활수준, set생활수준: 생활수준 => patchSettings({ 생활수준 }),
+    생활비방식, set생활비방식: 생활비방식 => patchSettings({ 생활비방식 }),
+    보수적연금, set보수적연금: 보수적연금 => patchSettings({ 보수적연금 }),
+    퇴직급여반영, set퇴직급여반영: 퇴직급여반영 => patchSettings({ 퇴직급여반영 }),
+    퇴직연금설정, set퇴직연금설정: patch => patchSettings({ 퇴직연금설정: { ...퇴직연금설정, ...patch } }),
+    연금override, set연금override: patch => patchSettings({ 연금override: { ...연금override, ...patch } }),
+    남편퇴직급여: 남편퇴직연금(input, 퇴직연금설정),
+    아내퇴직수당: 공무원퇴직수당(보수적연금 ? 보수적입력(input) : input),
+    국민연금추정액: 국민연금추정(input), 공무원연금추정액: 공무원연금추정(input),
+    공무원연금보수적: 공무원연금추정(보수적입력(input)),
+    equity: 결혼시점자기자금(input), housing: 주거조달(input), cashflow: 현금흐름(input),
+  };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

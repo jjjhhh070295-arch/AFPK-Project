@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 
 import { assumptionOf, type PersonaInput } from "../../lib/data/persona";
 import { 고객확인항목, 재무목표 } from "../../lib/data/checklist";
@@ -37,6 +38,7 @@ function Row({
   badge?: React.ReactNode;
 }) {
   const a = assumptionOf(k);
+  const { client } = usePlan();
   return (
     <div className={s.detail}>
       <span>
@@ -45,7 +47,7 @@ function Row({
       </span>
       <b style={{ display: "flex", alignItems: "center", gap: 8 }}>
         {value}
-        {a && <StatusBadge status={a.status} />}
+        {a && <StatusBadge status={client.isExample ? a.status : "확인필요"} />}
         {badge}
       </b>
     </div>
@@ -53,15 +55,16 @@ function Row({
 }
 
 export default function Information() {
-  const { input, equity } = usePlan();
+  const { input, equity, client, updateClient } = usePlan();
   const [탭상태, set탭] = useState<탭종류>("소득");
-  const [완료, set완료] = useState<Record<string, boolean>>({});
+  const 완료 = client.informationChecks;
 
   const 소득2026 = 연도별소득(input, 2026);
   const 소득시작 = 연도별소득(input, input.시작연도);
 
   return (
     <>
+      <div className={s.actions}><span>{client.name}의 입력한 재무정보입니다.</span><Link className={s.primary} href={`/clients/${client.id}/edit`}>전체 재무정보 수정</Link></div>
       <AssumptionPanel />
 
       <div className={s.steps}>
@@ -77,7 +80,7 @@ export default function Information() {
         <div className={s.grid}>
           <section className={s.panel}>
             <Heading tag="HUSBAND" title="남편 — 사기업 사무직">
-              <span className={s.badge}>{input.남편나이}세 · 5년차</span>
+              <span className={s.badge}>{input.남편나이}세 · 직장인</span>
             </Heading>
             <Row k="남편세전연봉" label="세전 연봉 (2026)" value={formatKRW(input.남편세전연봉)} />
             <div className={s.detail}>
@@ -367,7 +370,7 @@ export default function Information() {
               <h3 style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 {g.목표} <StatusBadge status={g.상태} />
               </h3>
-              <p>{g.내용}</p>
+              <p>{g.순서 === 1 ? `${input.시작연도}년 결혼 · 비용 ${formatKRW(input.결혼비용)}` : g.순서 === 2 ? `희망 주택 가격 ${formatKRW(input.희망매매가)} 기준으로 주거 대안 비교` : g.순서 === 3 ? `첫째 ${input.첫째출생연도}년 · 둘째 ${input.둘째출생연도}년 · 출생월 ${input.출생월}월 가정` : g.내용}</p>
             </div>
           ))}
         </div>
@@ -385,7 +388,7 @@ export default function Information() {
               <input
                 type="checkbox"
                 checked={!!완료[c.id]}
-                onChange={(e) => set완료((v) => ({ ...v, [c.id]: e.target.checked }))}
+                onChange={(e) => updateClient(v => ({ ...v, informationChecks: { ...v.informationChecks, [c.id]: e.target.checked } }))}
               />
               <span style={{ flex: 1, textDecoration: 완료[c.id] ? "line-through" : undefined }}>
                 {c.항목}

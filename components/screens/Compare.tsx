@@ -1,15 +1,11 @@
 "use client";
 
 import { 적용규제칩, regulations, v5반영예정 } from "../../lib/data/regulations";
-import { 신생아특례, 신생아특례대환 } from "../../lib/calc/improve";
+import { 신생아특례 } from "../../lib/calc/improve";
 import {
-  노후결론만들기,
   노후계산식설명,
   노후기준,
   노후단순화가정,
-  은퇴비교,
-  은퇴시뮬레이션,
-  은퇴전적립,
   공무원기준소득상한실질,
   실질수익률,
   실질화,
@@ -17,7 +13,6 @@ import {
   은퇴직전생활비,
   은퇴후생활비비율,
   연금세액공제한도,
-  적자연도,
   퇴직연금기본,
 } from "../../lib/calc/retirement";
 import type { ScenarioKey } from "../../lib/calc/housing";
@@ -41,6 +36,7 @@ const 선택가능: Exclude<ScenarioKey, "매수">[] = ["전세", "반전세", "
 export default function Compare() {
   const {
     input,
+    result,
     housing,
     cashflow,
     selected,
@@ -72,22 +68,7 @@ export default function Compare() {
     set연금override,
   } = usePlan();
 
-  const 개선 = 신생아특례대환(input, 대환금리);
-  const 연금 = { 국민연금월액: 연금override.국민, 공무원연금월액: 연금override.공무원 };
-  const 노후옵션 = {
-    생활수준,
-    생활비방식,
-    보수적연금,
-    충격적용: 노후충격,
-    연금,
-    퇴직급여반영,
-    퇴직연금: 퇴직연금설정,
-  };
-  const 노후 = 은퇴비교(input, selected, 노후옵션);
-  const 선택노후 = 은퇴시뮬레이션(input, selected, 투자수익률, 노후옵션);
-  const 적립 = 은퇴전적립(input, selected, 투자수익률, 노후충격, 퇴직급여반영, 퇴직연금설정);
-  const 적자 = 적자연도(input, selected);
-  const 결론 = 노후결론만들기(input, 선택노후, 적립.적립연수, 적자);
+  const { 개선, 노후, 선택노후, 적립, 적자, 결론 } = result;
   const 은퇴직전 = 은퇴직전생활비(input);
 
   return (
@@ -108,7 +89,7 @@ export default function Compare() {
           const sc = h.key === "매수" ? null : cashflow.시나리오[h.key as Exclude<ScenarioKey, "매수">];
           return (
             <section key={h.key} className={`${s.panel} ${선택됨 ? s.selected : ""}`}>
-              <span className={s.planTag}>{scenarioTags[h.key]}</span>
+              <span className={s.planTag}>{h.key === "반전세" ? `보증금 ${formatKRW(input.반전세보증금)} + 월세` : scenarioTags[h.key]}</span>
               <Icon kind={3} size={32} />
               <h2>{h.key}</h2>
               <p className={s.muted}>결혼 첫해 월 주거비·상환</p>
@@ -167,8 +148,7 @@ export default function Compare() {
         </Heading>
         <CashflowChart cf={cashflow} />
         <p className={s.note}>
-          0선 아래로 내려가는 해는 그해 저축을 깨야 한다는 뜻입니다. 세 안 모두{" "}
-          <b>{cashflow.시나리오.반전세.최저연도}년</b>이 최저점입니다 — 아내 육아휴직과 두 자녀 양육비가 겹칩니다.
+          0선 아래로 내려가는 해는 그해 저축을 깨야 한다는 뜻입니다. 선택한 {selected}안은 <b>{cashflow.시나리오[selected].최저연도}년</b>이 최저점입니다. 출산·육아휴직과 주거비를 함께 확인해 주세요.
         </p>
       </section>
 

@@ -57,7 +57,7 @@ export const 사전질문: AdvisorQuestion[] = [
   },
   {
     id: "Q2",
-    질문: "14억 원 집을 살 수 있을까요?",
+    질문: "희망 가격의 집을 살 수 있을까요?",
     answer: (p) => {
       const h = 주거조달(p);
       const eq = 결혼시점자기자금(p);

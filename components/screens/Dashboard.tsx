@@ -1,5 +1,4 @@
 "use client";
-import { 현실성점검 } from "../../lib/data/checklist";
 import { 동일조건평균연봉 } from "../../lib/data/tables";
 import { 생활비합계 } from "../../lib/data/tables";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
@@ -19,6 +18,12 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
   const 최대금액 = Math.max(...equity.항목.map((r) => Math.abs(r.금액)));
   const 주거비최대 = Math.max(...Object.values(housing).map((h) => h.월주거비합계));
   const 평균연봉 = 동일조건평균연봉["100-299인"];
+  const 현실성점검 = [
+    { 항목: `희망 주택 ${formatKRW(input.희망매매가)}`, 판단: housing.매수.미해결부족분 > 0 ? "자금 보완 필요" : "조달 조건 점검", 근거: `현재 조달 기준 미해결 부족분 ${formatKRW(housing.매수.미해결부족분)}` },
+    { 항목: `남편 연봉 ${formatKRW(input.남편세전연봉)}`, 판단: "입력값 확인", 근거: "급여명세서와 대조 · 비교 통계는 30~34세 기준으로 연령이 다르면 직접 비교에 유의" },
+    { 항목: `결혼 비용 ${formatKRW(input.결혼비용)}`, 판단: "예산 확인", 근거: "예식·혼수·여행 등 실제 견적과 대조" },
+    { 항목: `증여 ${formatKRW(input.양가증여)} · 축의금 ${formatKRW(input.축의금)}`, 판단: "수령 조건 확인", 근거: "수령자별 과거 증여 내역과 혼인신고 시점 확인 필요" },
+  ];
 
   const 지표: { 라벨: string; 값: string; 단위: string; 설명: string; tip?: React.ReactNode }[] = [
     {
@@ -61,13 +66,12 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
         <span>!</span>
         <div>
           <h3>
-            {formatEok(input.희망매매가)} 매수는 자기자금 약 {formatEok(housing.매수.미해결부족분)}이 부족합니다
+            {housing.매수.미해결부족분 > 0 ? `${formatEok(input.희망매매가)} 매수는 자기자금 약 ${formatEok(housing.매수.미해결부족분)}이 부족합니다` : "현재 입력값에서는 매수 조달 부족분이 없습니다"}
           </h3>
           <p>
             취득세를 포함한 총필요액 {formatKRW(housing.매수.필요액)} 가운데 규정상 받을 수 있는 주담대는{" "}
             {formatKRW(housing.매수.주대출실행액)}이고, 자기자금 {formatKRW(equity.합계)}을 넣어도{" "}
-            {formatKRW(housing.매수.미해결부족분)}이 비는 구조입니다. 10년 현금흐름으로도 해소되지 않아{" "}
-            <b>반전세·월세가 현실적인 안</b>입니다.
+            {formatKRW(housing.매수.미해결부족분)}이 부족합니다. <b>주거안별 부담과 10년 현금흐름을 함께 비교해 주세요.</b>
           </p>
         </div>
       </div>
@@ -107,7 +111,7 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
                 <span className={u.wfBar}>
                   <i
                     style={{
-                      width: `${(Math.abs(r.금액) / 최대금액) * 100}%`,
+                      width: `${(Math.abs(r.금액) / (최대금액 || 1)) * 100}%`,
                       left: 음수 ? undefined : 0,
                       right: 음수 ? 0 : undefined,
                       background: 음수 ? "#e0b3b3" : "#9fb6e0",
@@ -158,7 +162,7 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
             ))}
           </div>
           <p className={s.note}>
-            같은 조건 100~299인 평균 {formatKRW(평균연봉)}의 <b>{formatPct(input.남편세전연봉 / 평균연봉)}</b>{" "}
+            30~34세 100~299인 평균 {formatKRW(평균연봉)}의 <b>{formatPct(input.남편세전연봉 / 평균연봉)}</b>{" "}
             수준입니다. 회사 규모가 다르면 임금 곡선을 바꿔야 해 확인이 필요합니다.
           </p>
         </section>
@@ -181,7 +185,7 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
                 <div>
                   <span
                     style={{
-                      width: `${(h.월주거비합계 / 주거비최대) * 100}%`,
+                      width: `${(h.월주거비합계 / (주거비최대 || 1)) * 100}%`,
                       background: scenarioColors[h.key],
                     }}
                   />
@@ -251,8 +255,7 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
           })}
         </div>
         <p className={s.note}>
-          세 안 모두 {cashflow.시나리오.반전세.최저연도}년이 가장 빠듯합니다. 아내 육아휴직과 두 자녀 양육비가
-          겹치는 해입니다.
+          각 주거안의 최저점은 입력한 소득·출산 시점·주거 조건에 따라 달라집니다. 위 결과를 확인하고 적자 연도의 예비자금을 준비해 주세요.
         </p>
       </section>
 

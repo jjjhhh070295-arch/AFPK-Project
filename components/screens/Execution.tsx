@@ -1,8 +1,6 @@
 "use client";
-import { useSyncExternalStore } from "react";
 
 import { 고객확인항목 } from "../../lib/data/checklist";
-import { 신생아특례대환 } from "../../lib/calc/improve";
 import { 적자연도 } from "../../lib/calc/retirement";
 import { formatKRW, formatMan } from "../../lib/format";
 import { usePlan } from "../PlanContext";
@@ -12,86 +10,33 @@ import Heading from "../ui/Heading";
 import InfoTip from "../ui/InfoTip";
 import Disclaimer from "../ui/Disclaimer";
 
-const STORAGE_KEY = "lifeplan.checklist.v1";
-
-/** localStorage 는 쓸 수 없는 환경이 있으므로 항상 try/catch 로 감싼다. */
-function load(): Record<string, boolean> {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
-  } catch {
-    return {};
-  }
-}
-
-function save(v: Record<string, boolean>) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(v));
-  } catch {
-    /* 저장할 수 없는 환경은 조용히 넘어간다 */
-  }
-}
-
-/**
- * localStorage 는 React 바깥의 저장소라 `useSyncExternalStore` 로 읽는다.
- * 서버 렌더에서는 빈 값을 주고 하이드레이션 뒤에 실제 값으로 맞춘다 —
- * effect 안에서 setState 를 부르지 않으므로 연쇄 렌더가 생기지 않는다.
- */
-const EMPTY: Record<string, boolean> = {};
-let snapshot: Record<string, boolean> | null = null;
-const listeners = new Set<() => void>();
-
-function getSnapshot(): Record<string, boolean> {
-  // 스냅샷은 같은 참조를 유지해야 한다. 쓰기가 있을 때만 새 객체로 바꾼다.
-  if (snapshot === null) snapshot = load();
-  return snapshot;
-}
-
-function getServerSnapshot(): Record<string, boolean> {
-  return EMPTY;
-}
-
-function subscribe(onChange: () => void): () => void {
-  listeners.add(onChange);
-  return () => {
-    listeners.delete(onChange);
-  };
-}
-
-function write(next: Record<string, boolean>) {
-  snapshot = next;
-  save(next);
-  for (const fn of listeners) fn();
-}
-
 /** 5단계 — 설계안 실행 */
 export default function Execution() {
-  const { input, housing, cashflow, selected, 대환적용 } = usePlan();
-  const done = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-
-  const toggle = (id: string) => write({ ...done, [id]: !done[id] });
+  const { input, housing, cashflow, selected, 대환적용, result, client, updateClient } = usePlan();
+  const done = client.checklist;
+  const toggle = (id: string) => updateClient(c => ({ ...c, checklist: { ...c.checklist, [id]: !c.checklist[id] } }));
 
   const 조달 = housing[selected];
-  const 개선 = 신생아특례대환(input);
+  const { 개선 } = result;
   const 적자 = 적자연도(input, selected);
   const 증여기한 = `${input.시작연도 - 2}년 ~ ${input.시작연도 + 2}년`;
 
   const 타임라인: { 시점: string; 제목: string; 설명: string; id: string }[] = [
     {
       id: "T1",
-      시점: "2026.11",
+      시점: "상담 시작 시",
       제목: "고객 확인 12항목 정리",
       설명: `거주 형태·회사 규모·퇴직연금 유형 등 ${고객확인항목.length}가지를 확인하면 설계값이 확정됩니다.`,
     },
     {
       id: "T2",
-      시점: `${input.시작연도}.04`,
+      시점: `${input.시작연도}년`,
       제목: "결혼 · 혼인신고",
       설명: `혼인신고 전후 2년(${증여기한}) 안에 양가 증여 ${formatKRW(input.양가증여)}을 받아야 혼인공제가 적용됩니다.`,
     },
     {
       id: "T3",
-      시점: `${input.시작연도}.04`,
+      시점: `${input.시작연도}년`,
       제목: `${selected} 계약과 대출 실행`,
       설명: `보증금 ${formatKRW(조달.필요액)} · 주 대출 ${formatKRW(조달.주대출실행액)}${
         조달.신용대출 > 0 ? ` · 신용대출 ${formatKRW(조달.신용대출)}` : ""
