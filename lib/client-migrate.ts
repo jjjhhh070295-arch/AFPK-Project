@@ -17,6 +17,7 @@
 
 import { sampleClient, type ClientRecord, type PlanSettings } from './plan';
 import { validateInput } from './client-fields';
+import { 출생연도들 } from './data/persona';
 import {
   defaultGoals,
   goalCatalog,
@@ -123,6 +124,25 @@ export function goalsForMigratedClient(client: Omit<ClientRecord, 'goals'>): Fin
         targetDate: String(client.input.시작연도),
         targetAmount: client.input.희망매매가,
         source: manualSource('등록 시 입력한 희망 주택 가격'),
+      };
+    }
+    // 입력값에 자녀 계획이 있으면 자녀 목표도 선택 상태로 옮긴다 —
+    // 그러지 않으면 다음 저장에서 자녀 수가 0명으로 떨어진다.
+    if (goal.type === 'childcare') {
+      const 자녀들 = 출생연도들(client.input);
+      if (자녀들.length === 0) return goal;
+      return {
+        ...goal,
+        selected: true,
+        priority: 'high' as const,
+        targetDate: String(자녀들[0]),
+        source: manualSource('등록 시 입력한 출생 예정 연도'),
+        details: {
+          자녀수: 자녀들.length,
+          출산예정연도: 자녀들,
+          월양육비직접설정: false,
+          월양육비: null,
+        },
       };
     }
     return goal;

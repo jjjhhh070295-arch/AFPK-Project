@@ -409,9 +409,14 @@ export function applyGoalsToInput(input: PersonaInput, goals: FinancialGoal[]): 
 
   const childcare = findGoal(goals, 'childcare');
   if (childcare?.selected && childcare.type === 'childcare') {
-    const [첫째, 둘째] = childcare.details.출산예정연도;
+    const { 자녀수, 출산예정연도 } = childcare.details;
+    if (자녀수 !== null && Number.isInteger(자녀수)) set('자녀수', 자녀수);
+    const [첫째, 둘째] = 출산예정연도;
     if (첫째 !== null && 첫째 !== undefined && Number.isFinite(첫째)) set('첫째출생연도', 첫째);
     if (둘째 !== null && 둘째 !== undefined && Number.isFinite(둘째)) set('둘째출생연도', 둘째);
+  } else if (childcare && !childcare.selected) {
+    // 자녀 목표를 선택하지 않았다 — 숨은 자녀 기본값이 현금흐름에 들어가지 않게 0명으로 둔다.
+    set('자녀수', 0);
   }
 
   return next;

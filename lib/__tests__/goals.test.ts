@@ -198,7 +198,17 @@ describe('목표 → 입력값 동기화', () => {
     const out = applyGoalsToInput(defaultInput, goals);
     expect(out.결혼비용).toBe(defaultInput.결혼비용);
     expect(out.희망매매가).toBe(defaultInput.희망매매가);
-    expect(out).toBe(defaultInput); // 바뀐 것이 없으면 같은 객체
+    // 자녀 목표를 고르지 않았으면 숨은 자녀 기본값도 현금흐름에 들어가지 않는다
+    expect(out.자녀수).toBe(0);
+  });
+
+  it('금액 목표를 모두 고르지 않으면 입력값 객체를 그대로 돌려준다', () => {
+    // 자녀 목표만 기존 계획대로 선택 → 바뀔 값이 없다
+    const goals = updateGoal(defaultGoals(), 'goal-childcare', g => ({
+      ...g, selected: true,
+      details: { 자녀수: defaultInput.자녀수, 출산예정연도: [defaultInput.첫째출생연도, defaultInput.둘째출생연도], 월양육비직접설정: false, 월양육비: null },
+    } as FinancialGoal));
+    expect(applyGoalsToInput(defaultInput, goals)).toBe(defaultInput);
   });
 
   it('값이 비어 있으면 기존 입력값을 그대로 둔다', () => {
@@ -247,10 +257,26 @@ describe('v1 → v2 마이그레이션', () => {
     expect(after.checklist).toEqual(before.checklist);
     expect(after.informationChecks).toEqual(before.informationChecks);
     expect(after.goals).toHaveLength(10);
-    // 직접 등록한 고객은 결혼·내 집 마련이 선택되고 금액은 기존 입력값에서 온다
-    expect(selectedGoals(after.goals).map(g => g.type).sort()).toEqual(['housing', 'marriage']);
+    // 직접 등록한 고객은 결혼·내 집 마련이 선택되고 금액은 기존 입력값에서 온다.
+    // 입력값에 자녀 계획이 있으면 자녀 목표도 함께 옮긴다.
+    expect(selectedGoals(after.goals).map(g => g.type).sort()).toEqual(['childcare', 'housing', 'marriage']);
     expect(findGoal(after.goals, 'marriage')!.targetAmount).toBe(62_000_000);
     expect(findGoal(after.goals, 'housing')!.targetAmount).toBe(900_000_000);
+    const childcare = findGoal(after.goals, 'childcare') as FinancialGoal & { type: 'childcare' };
+    expect(childcare.details.자녀수).toBe(2);
+    expect(childcare.details.출산예정연도).toEqual([before.input.첫째출생연도, before.input.둘째출생연도]);
+  });
+
+  it('자녀 계획이 없는 v1 고객은 자녀 목표를 선택하지 않은 상태로 둔다', () => {
+    const 무자녀 = v1Client({
+      id: 'LP-2026-9009',
+      input: { ...defaultInput, 자녀수: 0 },
+      initialInput: { ...defaultInput, 자녀수: 0 },
+    });
+    const result = migrateStored(null, storedV1([무자녀]), null);
+    const goals = result.clients[0]!.goals;
+    expect(selectedGoals(goals).map(g => g.type).sort()).toEqual(['housing', 'marriage']);
+    expect(findGoal(goals, 'childcare')!.selected).toBe(false);
   });
 
   it('기존 김OO 부부는 결혼·자녀·내 집 마련·노후가 선택된 상태로 변환되고 금액이 유지된다', () => {

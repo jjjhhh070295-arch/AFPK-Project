@@ -3,7 +3,7 @@
  * 수식 출처는 각 함수 주석의 셀 주소를 참고.
  */
 
-import type { PersonaInput } from "../data/persona";
+import { 출생연도들, type PersonaInput } from "../data/persona";
 import {
   교원봉급표,
   임금곡선,
@@ -121,7 +121,8 @@ export function 아내세전정상(p: PersonaInput, 연도: number): number {
 /** 연도별소득!B20 — 아내 육아휴직 개월 수 (출생 연도 7개월 + 다음 해 5개월) */
 export function 육아휴직개월(p: PersonaInput, 연도: number): number {
   const m = (출생: number) => (연도 === 출생 ? 7 : 연도 === 출생 + 1 ? 5 : 0);
-  return m(p.첫째출생연도) + m(p.둘째출생연도);
+  // 자녀 수가 0명이면 휴직이 없다. 출생연도 필드를 직접 읽지 않는다.
+  return Math.min(12, 출생연도들(p).reduce((합, 출생) => 합 + m(출생), 0));
 }
 
 /** 연도별소득!B21 — 아내 세전 (근무 개월 비례) */

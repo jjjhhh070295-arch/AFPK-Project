@@ -5,7 +5,7 @@
  * 투자수익은 미반영.
  */
 
-import type { PersonaInput } from "../data/persona";
+import { 자녀목록, 출생연도들, type PersonaInput } from "../data/persona";
 import { 생활비합계, 월양육비, 양육비기준연도 } from "../data/tables";
 import { MOD, PV } from "./excel";
 import { 남편세후, 아내세후, 아내세전정상, 육아휴직개월 } from "./income";
@@ -29,7 +29,7 @@ export function 육아휴직수당(p: PersonaInput, 연도: number): number {
       : 연도 === 출생 + 1
         ? 5 * p.육아휴직상한7이후
         : 0;
-  return one(p.첫째출생연도) + one(p.둘째출생연도);
+  return 출생연도들(p).reduce((합, 출생) => 합 + one(출생), 0);
 }
 
 /** 행 16 — 부모급여 + 아동수당 + 첫만남이용권 */
@@ -48,12 +48,7 @@ export function 자녀지원금(p: PersonaInput, 연도: number): number {
     if (age === 8) return (p.출생월 - 1) * p.아동수당;
     return 0;
   };
-  return (
-    부모급여(p.첫째출생연도, p.첫만남첫째) +
-    아동수당(p.첫째출생연도) +
-    부모급여(p.둘째출생연도, p.첫만남둘째) +
-    아동수당(p.둘째출생연도)
-  );
+  return 자녀목록(p).reduce((합, 자녀) => 합 + 부모급여(자녀.출생, 자녀.첫만남) + 아동수당(자녀.출생), 0);
 }
 
 /** 행 19 — 생활비 (물가 2% 복리, 시작 연도 기준) */
@@ -72,7 +67,7 @@ export function 연양육비(p: PersonaInput, 연도: number): number {
     const 월할 = age === 0 ? (13 - p.출생월) / 12 : 1;
     return 월액 * 12 * Math.pow(1 + p.물가상승률, 연도 - 양육비기준연도) * 월할;
   };
-  return one(p.첫째출생연도) + one(p.둘째출생연도);
+  return 출생연도들(p).reduce((합, 출생) => 합 + one(출생), 0);
 }
 
 export type 공통연도 = {
@@ -98,6 +93,7 @@ export type 공통연도 = {
 };
 
 export function 공통현금흐름(p: PersonaInput): 공통연도[] {
+  const 자녀들 = 출생연도들(p);
   return 연도목록(p).map((연도) => {
     const 남 = 남편세후(p, 연도);
     const 여 = 아내세후(p, 연도);
@@ -111,8 +107,8 @@ export function 공통현금흐름(p: PersonaInput): 공통연도[] {
       연도,
       남편나이: p.남편나이 + 연도 - 2026,
       아내나이: p.아내나이 + 연도 - 2026,
-      첫째나이: 연도 < p.첫째출생연도 ? null : 연도 - p.첫째출생연도,
-      둘째나이: 연도 < p.둘째출생연도 ? null : 연도 - p.둘째출생연도,
+      첫째나이: 자녀들[0] === undefined || 연도 < 자녀들[0] ? null : 연도 - 자녀들[0],
+      둘째나이: 자녀들[1] === undefined || 연도 < 자녀들[1] ? null : 연도 - 자녀들[1],
       남편세전: 남.세전,
       남편세후: 남.세후,
       아내세전정상: 아내세전정상(p, 연도),
