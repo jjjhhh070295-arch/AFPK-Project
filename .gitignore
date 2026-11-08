@@ -35,6 +35,8 @@ kosis_data/
 *.docx
 *.pdf
 .env*
+# 변수명과 발급 안내만 담은 예시 파일은 커밋한다 (앞의 .env* 보다 뒤에 와야 적용된다)
+!.env.example
 
 # next dev 가 매번 다시 만드는 파일
 AGENTS.md
