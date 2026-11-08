@@ -37,6 +37,7 @@ import {
   type VehicleDetails,
 } from '@/lib/goals';
 import HousingLookup from './HousingLookup';
+import VehicleLookup from './VehicleLookup';
 import g from './goals.module.css';
 
 type Props = {
@@ -255,8 +256,9 @@ function VehiclePanel({ goal, onChange }: { goal: FinancialGoal & { type: 'vehic
           <span>연식</span>
           <input type="number" min={1990} max={2040} step={1} inputMode="numeric" placeholder="예: 2024" value={str(d.연식)} onChange={e => setDetail({ 연식: num(e.target.value) })} />
         </label>
-        <Amount label="예상 가격" value={d.예상가격} onChange={v => setDetail({ 예상가격: v, })} />
+        <Amount label="예상 가격" value={d.예상가격} onChange={v => setDetail({ 예상가격: v })} hint="자동차365 확인 후 입력" />
       </div>
+      <VehicleLookup goal={goal} onApply={(금액, source) => onChange({ ...goal, targetAmount: 금액, source })} />
       <CommonFields goal={goal} set={patch => onChange({ ...goal, ...patch } as FinancialGoal)} />
     </>
   );
