@@ -1,0 +1,361 @@
+'use client';
+
+/**
+ * 재무목표 선택 섹션 — 신규 등록·고객 수정 화면에서 쓴다.
+ *
+ * 체크하면 카드 아래에 상세 입력이 펼쳐진다. 선택하지 않은 목표의 상세값은
+ * 저장을 막지 않는다. 평균 참고값은 「평균값 적용」을 눌러야 들어가고,
+ * 이미 입력한 값을 덮어쓰지 않는다.
+ */
+
+import { useId } from 'react';
+import { formatKRW } from '@/lib/format';
+import {
+  addCustomGoal,
+  applyChildcareAverage,
+  applyMarriageAverage,
+  canApplyChildcareAverage,
+  canApplyMarriageAverage,
+  goalCatalog,
+  goalDefinition,
+  marriageTotal,
+  priorityLabel,
+  removeGoal,
+  resizeBirthYears,
+  selectedGoals,
+  syncMarriageAmount,
+  updateGoal,
+  결혼서비스참고값,
+  물가환산,
+  영유아월양육비참고값,
+  반영전,
+  type ChildcareDetails,
+  type FinancialGoal,
+  type GoalPriority,
+  type HousingDetails,
+  type MarriageDetails,
+  type VehicleDetails,
+} from '@/lib/goals';
+import g from './goals.module.css';
+
+type Props = {
+  goals: FinancialGoal[];
+  onChange: (goals: FinancialGoal[]) => void;
+  /** 참고값 환산에 쓰는 계획 연도와 물가상승률 */
+  계획연도: number;
+  물가상승률: number;
+};
+
+const num = (v: string): number | null => (v.trim() === '' ? null : Number(v));
+const str = (v: number | null): string => (v === null ? '' : String(v));
+
+function Amount({ label, value, onChange, hint }: { label: string; value: number | null; onChange: (v: number | null) => void; hint?: string }) {
+  const id = useId();
+  return (
+    <label className={g.field} htmlFor={id}>
+      <span>{label}{hint && <em>{hint}</em>}</span>
+      <input id={id} type="number" min={0} max={100_000_000_000} step={10_000} inputMode="numeric" placeholder="원 단위" value={str(value)} onChange={e => onChange(num(e.target.value))} />
+    </label>
+  );
+}
+
+function Text({ label, value, onChange, placeholder, maxLength = 60 }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; maxLength?: number }) {
+  const id = useId();
+  return (
+    <label className={g.field} htmlFor={id}>
+      <span>{label}</span>
+      <input id={id} type="text" maxLength={maxLength} placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+/** 모든 목표가 공통으로 갖는 시점·금액·우선순위·메모 */
+function CommonFields({ goal, set }: { goal: FinancialGoal; set: (patch: Partial<FinancialGoal>) => void }) {
+  const dateId = useId();
+  const amountId = useId();
+  const priorityId = useId();
+  const notesId = useId();
+  const 금액고정 = goal.type === 'marriage' && marriageTotal(goal.details) !== null;
+  return (
+    <>
+      <div className={g.row}>
+        <label className={g.field} htmlFor={dateId}>
+          <span>목표 시점 <em>YYYY 또는 YYYY-MM</em></span>
+          <input id={dateId} type="text" inputMode="numeric" maxLength={7} placeholder="예: 2029 또는 2029-03" value={goal.targetDate ?? ''} onChange={e => set({ targetDate: e.target.value.trim() === '' ? null : e.target.value })} />
+        </label>
+        <label className={g.field} htmlFor={amountId}>
+          <span>목표 금액 {금액고정 && <em>상세 합계로 자동 계산</em>}</span>
+          <input id={amountId} type="number" min={0} max={100_000_000_000} step={10_000} inputMode="numeric" placeholder="원 단위" readOnly={금액고정} value={str(goal.targetAmount)} onChange={e => set({ targetAmount: num(e.target.value) })} />
+        </label>
+        <label className={g.field} htmlFor={priorityId}>
+          <span>우선순위</span>
+          <select id={priorityId} value={goal.priority} onChange={e => set({ priority: e.target.value as GoalPriority })}>
+            {(['high', 'medium', 'low'] as GoalPriority[]).map(p => <option key={p} value={p}>{priorityLabel[p]}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className={g.row}>
+        <label className={`${g.field} ${g.wide}`} htmlFor={notesId}>
+          <span>메모</span>
+          <textarea id={notesId} maxLength={240} placeholder="상담에서 남길 내용" value={goal.notes} onChange={e => set({ notes: e.target.value })} />
+        </label>
+      </div>
+    </>
+  );
+}
+
+function MarriagePanel({ goal, onChange, 계획연도, 물가상승률 }: { goal: FinancialGoal & { type: 'marriage' }; onChange: (goal: FinancialGoal) => void; 계획연도: number; 물가상승률: number }) {
+  const d: MarriageDetails = goal.details;
+  const setDetail = (patch: Partial<MarriageDetails>) => onChange(syncMarriageAmount({ ...goal, details: { ...d, ...patch } }));
+  const 합계 = marriageTotal(d);
+  const 환산 = 물가환산(결혼서비스참고값.금액, 2026, 계획연도, 물가상승률);
+  return (
+    <>
+      <p className={g.reference}>
+        <b>통계 참고값 · 결혼서비스 전국 평균 {formatKRW(결혼서비스참고값.금액)}</b>
+        {결혼서비스참고값.기준시점} 기준 · {결혼서비스참고값.출처}
+        {' '}(<a href={결혼서비스참고값.url} target="_blank" rel="noreferrer noopener">원문 보기</a>)
+        <br />{결혼서비스참고값.범위} 확정값이 아니므로 고객 조건에 맞게 수정해 주세요.
+        {계획연도 !== 2026 && <><br />{계획연도}년 물가 환산 참고치는 {formatKRW(환산)} 입니다 — 환산액이며 통계 원문 값이 아닙니다.</>}
+        <span className={g.refActions}>
+          <button type="button" className={g.apply} disabled={!canApplyMarriageAverage(goal)} onClick={() => onChange(applyMarriageAverage(goal))}>
+            평균값 적용
+          </button>
+          {!canApplyMarriageAverage(goal) && <span className={g.applied}>이미 입력한 값이 있어 덮어쓰지 않습니다.</span>}
+        </span>
+      </p>
+      <div className={g.row}>
+        <Amount label="결혼서비스 (식장 + 스드메)" value={d.결혼서비스비용} onChange={v => setDetail({ 결혼서비스비용: v })} hint="참고값 적용 가능" />
+        <Amount label="혼수 · 예물" value={d.혼수예물} onChange={v => setDetail({ 혼수예물: v })} />
+        <Amount label="신혼여행" value={d.신혼여행} onChange={v => setDetail({ 신혼여행: v })} />
+      </div>
+      <div className={g.row}>
+        <Amount label="기타 비용" value={d.기타비용} onChange={v => setDetail({ 기타비용: v })} />
+        <div className={`${g.field} ${g.wide}`} style={{ gridColumn: 'span 2' }}>
+          <span>합계 → 현금흐름의 결혼비용</span>
+          <p className={g.total}>
+            <span>{합계 === null ? '상세 금액을 입력하면 합계가 결혼비용에 반영됩니다.' : '결혼비용으로 반영'}</span>
+            <b>{합계 === null ? '—' : formatKRW(합계)}</b>
+          </p>
+        </div>
+      </div>
+      <CommonFields goal={goal} set={patch => onChange({ ...goal, ...patch } as FinancialGoal)} />
+    </>
+  );
+}
+
+function ChildcarePanel({ goal, onChange, 계획연도, 물가상승률 }: { goal: FinancialGoal & { type: 'childcare' }; onChange: (goal: FinancialGoal) => void; 계획연도: number; 물가상승률: number }) {
+  const d: ChildcareDetails = goal.details;
+  const countId = useId();
+  const setDetail = (patch: Partial<ChildcareDetails>) => onChange({ ...goal, details: { ...d, ...patch } });
+  const 환산 = 물가환산(영유아월양육비참고값.금액, 영유아월양육비참고값.기준연도, 계획연도, 물가상승률);
+  return (
+    <>
+      <p className={g.reference}>
+        <b>통계 참고값 · 영유아 1인당 월평균 양육비 {formatKRW(영유아월양육비참고값.금액)}</b>
+        {영유아월양육비참고값.기준연도}년 기준 · {영유아월양육비참고값.출처}
+        {' '}(<a href={영유아월양육비참고값.url} target="_blank" rel="noreferrer noopener">원문 보기</a>)
+        <br />{영유아월양육비참고값.범위}
+        <br />{계획연도}년 물가 환산 참고치 {formatKRW(환산)} — <strong>환산액이며 통계 원문 값이 아닙니다.</strong>
+        <br />기본 계산은 기존 모델의 연령별 월 양육비 표를 씁니다. 아래 「월 양육비 직접 설정」을 켤 때만 이 값이 표를 대체합니다. 정부 지원금은 비용과 분리해 표시하고 순비용에서만 차감합니다.
+        <span className={g.refActions}>
+          <button type="button" className={g.apply} disabled={!canApplyChildcareAverage(goal)} onClick={() => onChange(applyChildcareAverage(goal))}>
+            평균값 적용
+          </button>
+          {!canApplyChildcareAverage(goal) && <span className={g.applied}>이미 입력한 값이 있어 덮어쓰지 않습니다.</span>}
+        </span>
+      </p>
+      <div className={g.row}>
+        <label className={g.field} htmlFor={countId}>
+          <span>자녀 수 <em>0 ~ 2명</em></span>
+          <select id={countId} value={d.자녀수 === null ? '' : String(d.자녀수)} onChange={e => onChange({ ...goal, details: resizeBirthYears(d, e.target.value === '' ? null : Number(e.target.value)) })}>
+            <option value="">선택</option>
+            {[0, 1, 2].map(n => <option key={n} value={n}>{n}명</option>)}
+          </select>
+        </label>
+        {d.출산예정연도.map((year, i) => (
+          <label className={g.field} key={i}>
+            <span>{i === 0 ? '첫째' : '둘째'} 출산 예정 연도</span>
+            <input type="number" min={2027} max={2045} step={1} inputMode="numeric" placeholder="예: 2029" value={str(year)}
+              onChange={e => setDetail({ 출산예정연도: d.출산예정연도.map((y, j) => (j === i ? num(e.target.value) : y)) })} />
+          </label>
+        ))}
+      </div>
+      <div className={g.row}>
+        <Amount label="월 양육비 (자녀 1인)" value={d.월양육비} onChange={v => setDetail({ 월양육비: v })} hint="참고값 적용 가능" />
+        <div className={g.field}>
+          <span>계산 방식</span>
+          <label className={g.toggle}>
+            <input type="checkbox" checked={d.월양육비직접설정} onChange={e => setDetail({ 월양육비직접설정: e.target.checked })} />
+            월 양육비 직접 설정 (연령별 표 대체)
+          </label>
+        </div>
+      </div>
+      <CommonFields goal={goal} set={patch => onChange({ ...goal, ...patch } as FinancialGoal)} />
+    </>
+  );
+}
+
+function HousingPanel({ goal, onChange }: { goal: FinancialGoal & { type: 'housing' }; onChange: (goal: FinancialGoal) => void }) {
+  const d: HousingDetails = goal.details;
+  const typeId = useId();
+  const setDetail = (patch: Partial<HousingDetails>) => onChange({ ...goal, details: { ...d, ...patch } });
+  return (
+    <>
+      <p className={g.reference}>
+        <b>목표금액은 희망 주택 가격에 반영됩니다</b>
+        지역·단지·전용면적을 적어 두면 실거래가 조회에서 같은 조건으로 찾습니다. 조회 결과를 선택하거나 「중간값 적용」을 눌러야 목표금액이 바뀝니다.
+      </p>
+      <div className={g.row}>
+        <Text label="지역 · 법정동" value={d.지역} onChange={v => setDetail({ 지역: v })} placeholder="예: 서울특별시 성동구 성수동1가" />
+        <Text label="단지명" value={d.단지} onChange={v => setDetail({ 단지: v })} placeholder="예: OO아파트" />
+        <label className={g.field}>
+          <span>전용면적 <em>㎡</em></span>
+          <input type="number" min={0} max={500} step={0.01} inputMode="decimal" placeholder="예: 84.95" value={str(d.전용면적)} onChange={e => setDetail({ 전용면적: num(e.target.value) })} />
+        </label>
+      </div>
+      <div className={g.row}>
+        <label className={g.field} htmlFor={typeId}>
+          <span>거래 유형</span>
+          <select id={typeId} value={d.거래유형} onChange={e => setDetail({ 거래유형: e.target.value as HousingDetails['거래유형'] })}>
+            {(['매매', '전세', '월세'] as const).map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </label>
+      </div>
+      <CommonFields goal={goal} set={patch => onChange({ ...goal, ...patch } as FinancialGoal)} />
+    </>
+  );
+}
+
+function VehiclePanel({ goal, onChange }: { goal: FinancialGoal & { type: 'vehicle' }; onChange: (goal: FinancialGoal) => void }) {
+  const d: VehicleDetails = goal.details;
+  const kindId = useId();
+  const setDetail = (patch: Partial<VehicleDetails>) => onChange({ ...goal, details: { ...d, ...patch } });
+  return (
+    <>
+      <p className={g.reference}>
+        <b>자동차 목표는 아직 현금흐름에 반영하지 않습니다</b>
+        금액과 조건을 기록해 두고, 리포트에는 「목표 등록됨 · 현금흐름 반영 전」으로 표시합니다. 중고차 가격은 주행거리·사고 이력·옵션·지역에 따라 달라지는 참고값입니다.
+      </p>
+      <div className={g.row}>
+        <label className={g.field} htmlFor={kindId}>
+          <span>구분</span>
+          <select id={kindId} value={d.구분} onChange={e => setDetail({ 구분: e.target.value as VehicleDetails['구분'] })}>
+            {(['신차', '중고차'] as const).map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </label>
+        <Text label="제조사" value={d.제조사} onChange={v => setDetail({ 제조사: v })} placeholder="예: 현대" />
+        <Text label="대표 차명" value={d.대표차명} onChange={v => setDetail({ 대표차명: v })} placeholder="예: 아반떼" />
+      </div>
+      <div className={g.row}>
+        <Text label="모델 · 트림" value={d.모델} onChange={v => setDetail({ 모델: v })} placeholder="예: 1.6 가솔린 모던" />
+        <label className={g.field}>
+          <span>연식</span>
+          <input type="number" min={1990} max={2040} step={1} inputMode="numeric" placeholder="예: 2024" value={str(d.연식)} onChange={e => setDetail({ 연식: num(e.target.value) })} />
+        </label>
+        <Amount label="예상 가격" value={d.예상가격} onChange={v => setDetail({ 예상가격: v, })} />
+      </div>
+      <CommonFields goal={goal} set={patch => onChange({ ...goal, ...patch } as FinancialGoal)} />
+    </>
+  );
+}
+
+function Panel({ goal, onChange, 계획연도, 물가상승률 }: { goal: FinancialGoal; onChange: (goal: FinancialGoal) => void; 계획연도: number; 물가상승률: number }) {
+  switch (goal.type) {
+    case 'marriage':
+      return <MarriagePanel goal={goal} onChange={onChange} 계획연도={계획연도} 물가상승률={물가상승률} />;
+    case 'childcare':
+      return <ChildcarePanel goal={goal} onChange={onChange} 계획연도={계획연도} 물가상승률={물가상승률} />;
+    case 'housing':
+      return <HousingPanel goal={goal} onChange={onChange} />;
+    case 'vehicle':
+      return <VehiclePanel goal={goal} onChange={onChange} />;
+    default:
+      return (
+        <>
+          {반영전(goal) && (
+            <p className={g.reference}>
+              <b>이 목표는 아직 현금흐름에 반영하지 않습니다</b>
+              시점·금액·우선순위를 기록해 두고, 리포트에는 「목표 등록됨 · 현금흐름 반영 전」으로 표시합니다.
+            </p>
+          )}
+          <CommonFields goal={goal} set={patch => onChange({ ...goal, ...patch } as FinancialGoal)} />
+        </>
+      );
+  }
+}
+
+export default function GoalPicker({ goals, onChange, 계획연도, 물가상승률 }: Props) {
+  const 선택수 = selectedGoals(goals).length;
+  const builtIn = goalCatalog.map(def => goals.find(go => go.type === def.type)).filter((go): go is FinancialGoal => !!go);
+  const customs = goals.filter(go => go.type === 'custom');
+
+  const set = (id: string, update: (goal: FinancialGoal) => FinancialGoal) => onChange(updateGoal(goals, id, update));
+
+  return (
+    <fieldset className={g.block}>
+      <div className={g.blockHead}>
+        <legend className={g.legend}>재무목표 선택</legend>
+        <span className={g.count} aria-live="polite">{선택수}개 선택됨</span>
+      </div>
+      <p className={g.hint}>
+        고객이 원하는 목표를 체크하면 아래에 상세 입력이 열립니다. 최소 1개를 선택해야 저장할 수 있어요.
+        선택하지 않은 목표의 상세값은 저장을 막지 않고, 계산에도 들어가지 않습니다.
+      </p>
+
+      <div className={g.cards}>
+        {builtIn.map(goal => {
+          const def = goalDefinition(goal.type);
+          return (
+            <label className={g.card} key={goal.id} data-on={goal.selected}>
+              <input type="checkbox" checked={goal.selected} onChange={e => set(goal.id, go => ({ ...go, selected: e.target.checked }))} />
+              <div>
+                <b><i aria-hidden="true">{def.기호}</i>{def.이름}</b>
+                <small>{def.설명}</small>
+                {!def.계산반영 && <span className={g.pending}>현금흐름 반영 전</span>}
+              </div>
+            </label>
+          );
+        })}
+      </div>
+
+      {builtIn.filter(goal => goal.selected).map(goal => (
+        <div className={g.panel} key={goal.id}>
+          <div className={g.panelHead}>
+            <h4>{goalDefinition(goal.type).이름} 상세</h4>
+          </div>
+          <Panel goal={goal} onChange={next => set(goal.id, () => next)} 계획연도={계획연도} 물가상승률={물가상승률} />
+        </div>
+      ))}
+
+      <div className={g.customList}>
+        {customs.map((goal, i) => (
+          <div className={g.panel} key={goal.id}>
+            <div className={g.panelHead}>
+              <h4>기타 목표 {i + 1}</h4>
+              <button type="button" className={g.remove} onClick={() => onChange(removeGoal(goals, goal.id))}>삭제</button>
+            </div>
+            <div className={g.row}>
+              <Text label="목표 이름 *" value={goal.title} onChange={v => set(goal.id, go => ({ ...go, title: v }))} placeholder="예: 대학원 학비" />
+              <div className={g.field}>
+                <span>상담에 포함</span>
+                <label className={g.toggle}>
+                  <input type="checkbox" checked={goal.selected} onChange={e => set(goal.id, go => ({ ...go, selected: e.target.checked }))} />
+                  선택한 목표로 표시
+                </label>
+              </div>
+            </div>
+            <CommonFields goal={goal} set={patch => set(goal.id, go => ({ ...go, ...patch } as FinancialGoal))} />
+          </div>
+        ))}
+      </div>
+
+      <button type="button" className={g.addCustom} onClick={() => onChange(addCustomGoal(goals))}>＋ 기타 목표 추가</button>
+
+      <p className={g.sourceNote}>
+        통계 참고값은 금융상품 권유나 확정값이 아닙니다. 기준시점과 출처를 함께 표시하며 모두 수정할 수 있습니다.
+        시세 조회 결과는 과거 신고 자료이고 미래 가격 예측이나 매수 추천이 아닙니다.
+      </p>
+    </fieldset>
+  );
+}

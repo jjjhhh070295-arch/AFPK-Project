@@ -1,6 +1,7 @@
 "use client";
 import { persona } from "../../lib/data/persona";
-import { 변경트리거, 재무목표, 점검주기 } from "../../lib/data/checklist";
+import { 변경트리거, 점검주기 } from "../../lib/data/checklist";
+import { goalLabel, goalStatusLabel, goalTargetLabel, priorityLabel, selectedGoals, 반영전 } from "../../lib/goals";
 import { 연금세액공제한도, 적자연도 } from "../../lib/calc/retirement";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
 import { usePlan } from "../PlanContext";
@@ -17,6 +18,7 @@ export default function Report() {
   const 조달 = housing[selected];
   const sc = cashflow.시나리오[selected];
   const { 개선, 선택노후, 결론 } = result;
+  const 선택목표 = selectedGoals(client.goals);
   const 적자 = 적자연도(input, selected);
   const 납입시작 = (적자.at(-1) ?? input.시작연도 - 1) + 1;
 
@@ -124,20 +126,41 @@ export default function Report() {
         </section>
 
         <section className={s.panel}>
-          <Heading tag="GOAL STATUS" title="재무목표 상태" />
-          {재무목표.map((g) => (
-            <div className={s.detail} key={g.순서}>
-              <span>
-                {g.순서}. {g.목표}
-              </span>
-              <b>
-                <StatusBadge status={g.순서 === 2 ? "확정" : g.상태} />
-              </b>
-            </div>
-          ))}
+          <Heading tag="GOAL STATUS" title="재무목표 상태">
+            <span className={s.badge}>{선택목표.length}건</span>
+          </Heading>
+          {선택목표.length === 0 ? (
+            <p className={s.note}>선택한 재무목표가 없습니다.</p>
+          ) : (
+            선택목표.map((goal, i) => (
+              <div key={goal.id} style={{ borderBottom: "1px solid #f0f3f8", paddingBottom: 10, marginBottom: 10 }}>
+                <div className={s.detail}>
+                  <span>
+                    {i + 1}. {goalLabel(goal)}
+                  </span>
+                  <b>
+                    <StatusBadge status={goalStatusLabel(goal)} />
+                  </b>
+                </div>
+                <div className={s.detail}>
+                  <span style={{ fontSize: 11, color: "#6e7580" }}>
+                    {goalTargetLabel(goal)} · 우선순위 {priorityLabel[goal.priority]}
+                  </span>
+                  <small style={{ fontSize: 10.5, color: "#97a3b4" }}>
+                    {반영전(goal) ? "목표 등록됨 · 현금흐름 반영 전" : "현금흐름·노후 계산에 반영"}
+                  </small>
+                </div>
+                <small style={{ display: "block", fontSize: 10, color: "#97a3b4", marginTop: 3 }}>
+                  금액 출처: {goal.source.label}
+                  {goal.source.referenceDate ? ` (${goal.source.referenceDate} 기준)` : ""}
+                  {goal.source.checkedAt ? ` · 조회 ${new Date(goal.source.checkedAt).toLocaleString("ko-KR")}` : ""}
+                </small>
+              </div>
+            ))
+          )}
           <p className={s.note}>
             신혼집 목표는 4단계에서 {selected}안을 고르면서 금액이 확정됩니다 — 보증금{" "}
-            {formatKRW(조달.필요액)}.
+            {formatKRW(조달.필요액)}. 「현금흐름 반영 전」 목표는 금액만 기록하고 계산에는 넣지 않았습니다.
           </p>
         </section>
       </div>

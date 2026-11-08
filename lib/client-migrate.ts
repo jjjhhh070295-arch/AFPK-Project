@@ -1,0 +1,274 @@
+/**
+ * 브라우저 저장 자료의 버전 변환.
+ *
+ * `localStorage` 를 직접 만지지 않는 순수 함수만 둔다 — `lib/client-store.ts` 가
+ * 읽은 문자열을 넘기고, 테스트는 같은 함수를 그대로 호출한다.
+ *
+ * v1 → v2 변환 내용
+ * - `ClientRecord.goals` 추가. 기존 고객을 지우거나 예시 고객 하나로 초기화하지 않는다.
+ * - 예시 고객(김OO 부부)은 결혼·자녀·내 집 마련·노후 목표가 선택된 상태로 변환한다.
+ * - 직접 등록한 고객은 결혼·내 집 마련을 선택 상태로 두고 금액은 기존 입력값에서 가져온다.
+ * - 포털 이전 버전의 `lifeplan.checklist.v1` 실행 체크 상태를 고객 레코드로 옮긴다.
+ * - 입력값·설계안·연금 설정·체크리스트는 모두 보존한다.
+ * - 잘못된 고객 한 건 때문에 전체 목록이 사라지지 않게 고객별로 검증한다.
+ *
+ * 모든 변환은 멱등이다. 같은 자료에 두 번 적용해도 목표가 중복되지 않는다.
+ */
+
+import { sampleClient, type ClientRecord, type PlanSettings } from './plan';
+import { validateInput } from './client-fields';
+import {
+  defaultGoals,
+  goalCatalog,
+  isGoal,
+  manualSource,
+  sampleGoals,
+  type FinancialGoal,
+} from './goals';
+
+export const STORAGE_KEY = 'lifeplan.clients.v2';
+export const STORAGE_KEY_V1 = 'lifeplan.clients.v1';
+/** 포털 이전 버전이 실행 체크리스트를 따로 저장했던 키 */
+export const LEGACY_CHECKLIST_KEY = 'lifeplan.checklist.v1';
+export const STORAGE_VERSION = 2;
+export const EXAMPLE_CLIENT_ID = 'LP-2026-0004';
+
+export type Stored = { version: number; clients: ClientRecord[] };
+
+export type MigrationResult = {
+  clients: ClientRecord[];
+  error: string | null;
+  /** v1 자료를 변환해서 만든 결과인지 — 그렇다면 호출한 쪽이 v2 로 저장한다. */
+  migrated: boolean;
+};
+
+// ---------------------------------------------------------------------------
+// 고객 레코드 검증
+// ---------------------------------------------------------------------------
+
+const housingKeys = ['전세', '반전세', '월세'];
+
+function isSettings(value: unknown): value is PlanSettings {
+  if (!value || typeof value !== 'object') return false;
+  const s = value as PlanSettings;
+  return (
+    housingKeys.includes(s.selected) &&
+    (['대환금리', '투자수익률'] as const).every(k => Number.isFinite(s[k])) &&
+    (['대환적용', '노후충격', '보수적연금', '퇴직급여반영'] as const).every(k => typeof s[k] === 'boolean') &&
+    ['적정', '최소'].includes(s.생활수준) &&
+    ['직전70', '패널'].includes(s.생활비방식) &&
+    !!s.퇴직연금설정 &&
+    !!s.연금override
+  );
+}
+
+function isBoolMap(value: unknown): value is Record<string, boolean> {
+  return !!value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.values(value as Record<string, unknown>).every(v => typeof v === 'boolean');
+}
+
+/** 목표를 제외한 기본 모양이 맞는지 — v1 자료도 이 검사를 통과한다. */
+function hasClientShape(value: unknown): value is Omit<ClientRecord, 'goals'> & { goals?: unknown } {
+  if (!value || typeof value !== 'object') return false;
+  const c = value as ClientRecord;
+  if (typeof c.id !== 'string' || !c.id) return false;
+  if (typeof c.name !== 'string' || typeof c.notes !== 'string' || typeof c.isExample !== 'boolean') return false;
+  if (typeof c.createdAt !== 'string' || typeof c.updatedAt !== 'string') return false;
+  if (!c.input || !c.initialInput || !isSettings(c.settings)) return false;
+  if (!isBoolMap(c.checklist) || !isBoolMap(c.informationChecks)) return false;
+  return validateInput(c.input) === null && validateInput(c.initialInput) === null;
+}
+
+// ---------------------------------------------------------------------------
+// 목표 변환
+// ---------------------------------------------------------------------------
+
+/**
+ * 카탈로그의 기본 목표 10개가 모두 있고, 같은 id 가 두 번 들어가지 않게 맞춘다.
+ * 이미 있는 목표는 그대로 둔다 → 두 번 실행해도 결과가 같다.
+ */
+export function ensureGoalCatalog(goals: FinancialGoal[]): FinancialGoal[] {
+  const seen = new Set<string>();
+  const kept: FinancialGoal[] = [];
+  for (const goal of goals) {
+    if (seen.has(goal.id)) continue;
+    seen.add(goal.id);
+    kept.push(goal);
+  }
+  const types = new Set(kept.map(g => g.type));
+  const missing = goalCatalog.filter(def => !types.has(def.type)).map(def => defaultGoals().find(g => g.type === def.type)!);
+  return [...kept, ...missing];
+}
+
+/** 목표가 없던 고객에게 줄 초기 목표. 입력값에서 금액을 가져오고 새 값을 만들지 않는다. */
+export function goalsForMigratedClient(client: Omit<ClientRecord, 'goals'>): FinancialGoal[] {
+  if (client.isExample || client.id === EXAMPLE_CLIENT_ID) return sampleGoals(client.input);
+
+  return defaultGoals().map(goal => {
+    if (goal.type === 'marriage') {
+      return {
+        ...goal,
+        selected: true,
+        priority: 'high' as const,
+        targetDate: String(client.input.시작연도),
+        targetAmount: client.input.결혼비용,
+        source: manualSource('등록 시 입력한 결혼비용'),
+      };
+    }
+    if (goal.type === 'housing') {
+      return {
+        ...goal,
+        selected: true,
+        priority: 'high' as const,
+        targetDate: String(client.input.시작연도),
+        targetAmount: client.input.희망매매가,
+        source: manualSource('등록 시 입력한 희망 주택 가격'),
+      };
+    }
+    return goal;
+  });
+}
+
+/**
+ * 고객 한 건을 v2 모양으로 맞춘다. 쓸 수 없는 자료면 null.
+ *
+ * @param legacyChecklist 포털 이전 `lifeplan.checklist.v1` 값. 예시 고객에만 합친다.
+ *   고객 레코드에 이미 있는 항목이 우선하므로 여러 번 적용해도 값이 바뀌지 않는다.
+ */
+export function normalizeClient(raw: unknown, legacyChecklist?: Record<string, boolean>): ClientRecord | null {
+  if (!hasClientShape(raw)) return null;
+  const base = raw as Omit<ClientRecord, 'goals'> & { goals?: unknown };
+
+  const storedGoals = Array.isArray(base.goals) && base.goals.every(isGoal)
+    ? (base.goals as FinancialGoal[])
+    : goalsForMigratedClient(base);
+
+  const isExample = base.isExample || base.id === EXAMPLE_CLIENT_ID;
+  const checklist = legacyChecklist && isExample
+    ? { ...legacyChecklist, ...base.checklist }
+    : base.checklist;
+
+  return {
+    ...base,
+    checklist,
+    goals: ensureGoalCatalog(storedGoals),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 저장 자료 읽기
+// ---------------------------------------------------------------------------
+
+function parse(raw: string | null): unknown {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined; // 구분: null = 없음, undefined = 깨짐
+  }
+}
+
+function parseLegacyChecklist(raw: string | null): Record<string, boolean> | undefined {
+  const data = parse(raw);
+  return isBoolMap(data) ? data : undefined;
+}
+
+function readClients(data: unknown, legacyChecklist?: Record<string, boolean>): { clients: ClientRecord[]; dropped: number } | null {
+  if (!data || typeof data !== 'object') return null;
+  const stored = data as Stored;
+  if (!Array.isArray(stored.clients)) return null;
+  const clients: ClientRecord[] = [];
+  let dropped = 0;
+  for (const raw of stored.clients) {
+    const client = normalizeClient(raw, legacyChecklist);
+    if (client) clients.push(client);
+    else dropped += 1;
+  }
+  return { clients, dropped };
+}
+
+function droppedMessage(dropped: number): string {
+  return `고객 ${dropped}명의 자료를 읽을 수 없어 목록에서 제외했습니다. 나머지 고객은 그대로 사용할 수 있어요.`;
+}
+
+/**
+ * v2 → v1 순서로 읽는다.
+ *
+ * @param v2raw `lifeplan.clients.v2` 원문
+ * @param v1raw `lifeplan.clients.v1` 원문
+ * @param legacyChecklistRaw `lifeplan.checklist.v1` 원문
+ */
+export function migrateStored(
+  v2raw: string | null,
+  v1raw: string | null,
+  legacyChecklistRaw: string | null = null,
+): MigrationResult {
+  const legacyChecklist = parseLegacyChecklist(legacyChecklistRaw);
+
+  const v2 = parse(v2raw);
+  if (v2 === undefined) {
+    return {
+      clients: [sampleClient()],
+      error: '저장된 고객 자료를 읽을 수 없습니다. 현재 변경은 저장되지 않을 수 있어요. 브라우저 저장 권한을 확인해 주세요.',
+      migrated: false,
+    };
+  }
+  if (v2 !== null) {
+    const read = readClients(v2, legacyChecklist);
+    if (!read) {
+      return {
+        clients: [sampleClient()],
+        error: '저장된 고객 자료를 읽을 수 없습니다. 현재 변경은 저장되지 않을 수 있어요. 브라우저 저장 권한을 확인해 주세요.',
+        migrated: false,
+      };
+    }
+    if (read.clients.length === 0) {
+      return {
+        clients: [sampleClient()],
+        error: read.dropped > 0 ? droppedMessage(read.dropped) : null,
+        migrated: read.dropped > 0,
+      };
+    }
+    return {
+      clients: read.clients,
+      error: read.dropped > 0 ? droppedMessage(read.dropped) : null,
+      migrated: false,
+    };
+  }
+
+  // v2 가 없다 → v1 변환
+  const v1 = parse(v1raw);
+  if (v1 === undefined) {
+    return {
+      clients: [sampleClient()],
+      error: '이전 버전의 고객 자료를 읽을 수 없어 예시 고객으로 시작합니다.',
+      migrated: false,
+    };
+  }
+  if (v1 === null) {
+    const example = sampleClient();
+    return {
+      clients: [legacyChecklist ? { ...example, checklist: { ...legacyChecklist } } : example],
+      error: null,
+      migrated: legacyChecklist !== undefined,
+    };
+  }
+
+  const read = readClients(v1, legacyChecklist);
+  if (!read || read.clients.length === 0) {
+    return {
+      clients: [sampleClient()],
+      error: read && read.dropped > 0 ? droppedMessage(read.dropped) : '이전 버전의 고객 자료를 읽을 수 없어 예시 고객으로 시작합니다.',
+      migrated: true,
+    };
+  }
+  return {
+    clients: read.clients,
+    error: read.dropped > 0 ? droppedMessage(read.dropped) : null,
+    migrated: true,
+  };
+}
+
+export function serialize(clients: ClientRecord[]): string {
+  return JSON.stringify({ version: STORAGE_VERSION, clients } satisfies Stored);
+}
