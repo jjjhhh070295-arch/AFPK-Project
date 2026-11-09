@@ -1,4 +1,5 @@
 import { defaultInput, type PersonaInput } from './data/persona';
+import { sampleGoals, type FinancialGoal } from './goals';
 import { 신생아특례, 신생아특례대환 } from './calc/improve';
 import { 은퇴비교, 은퇴시뮬레이션, 은퇴전적립, 적자연도, 노후결론만들기, 퇴직연금기본, type 생활수준, type 생활비방식, type 퇴직연금설정 } from './calc/retirement';
 
@@ -44,10 +45,13 @@ export type ClientRecord = {
   createdAt: string; updatedAt: string;
   input: PersonaInput; initialInput: PersonaInput; settings: PlanSettings;
   checklist: Record<string, boolean>; informationChecks: Record<string, boolean>;
+  /** 고객이 선택한 재무목표. 선택한 목표만 상담 화면과 리포트에 나온다. */
+  goals: FinancialGoal[];
 };
 
 export function sampleClient(): ClientRecord {
   return { id: 'LP-2026-0004', name: '김OO 부부', notes: '결혼 · 첫 집 마련 · 두 자녀 · 노후 준비',
     isExample: true, createdAt: '2026-10-28T00:00:00.000Z', updatedAt: '2026-10-28T00:00:00.000Z',
-    input: { ...defaultInput }, initialInput: { ...defaultInput }, settings: defaultSettings(), checklist: {}, informationChecks: {} };
+    input: { ...defaultInput }, initialInput: { ...defaultInput }, settings: defaultSettings(), checklist: {}, informationChecks: {},
+    goals: sampleGoals(defaultInput) };
 }

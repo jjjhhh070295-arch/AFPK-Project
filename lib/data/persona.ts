@@ -106,6 +106,7 @@ export const persona = {
   신용대출한도배수: a(1, "배", "공식", "가정!B72", "6·27 대책, 연소득 이내"),
 
   // --- 자녀 ---
+  자녀수: a(2, "명", "확인필요", "가정!B73", "0~2명. 엑셀 v4 는 두 자녀 계획"),
   첫째출생연도: a(2028, "년", "확인필요", "가정!B74", "아내 33세"),
   둘째출생연도: a(2030, "년", "확인필요", "가정!B75", "아내 35세"),
   출생월: a(3, "월", "가정", "가정!B76", "두 자녀 동일"),
@@ -181,6 +182,8 @@ export type PersonaInput = {
   스트레스금리: number;
   취득세율: number;
   신용대출한도배수: number;
+  /** 계획한 자녀 수 — 0·1·2명. 엑셀 v4 기본값은 2명이다. */
+  자녀수: number;
   첫째출생연도: number;
   둘째출생연도: number;
   출생월: number;
@@ -209,4 +212,27 @@ export const defaultInput: PersonaInput = Object.fromEntries(
 export function assumptionOf(key: keyof PersonaInput): Assumption<unknown> | undefined {
   const v = (persona as Record<string, unknown>)[key as string];
   return isAssumption(v) ? v : undefined;
+}
+
+/** 지원하는 자녀 수의 상한 — 엔진이 다루는 출생연도 칸 수 */
+export const 최대자녀수 = 2;
+
+export type 자녀계획 = Pick<PersonaInput, "자녀수" | "첫째출생연도" | "둘째출생연도">;
+
+/**
+ * 계획한 자녀의 출생 연도 목록.
+ *
+ * 자녀 수가 0명이면 빈 배열, 1명이면 첫째만, 2명이면 둘 다 돌려준다.
+ * 자녀 관련 계산(육아휴직·지원금·양육비·대환 주목 연도)은 모두 이 함수를 거친다 —
+ * 출생연도 필드를 직접 읽으면 자녀 수가 줄었을 때 없는 자녀를 계산하게 된다.
+ */
+export function 출생연도들(p: 자녀계획): number[] {
+  const 수 = Math.max(0, Math.min(최대자녀수, Math.trunc(p.자녀수)));
+  return [p.첫째출생연도, p.둘째출생연도].slice(0, 수);
+}
+
+/** 자녀별 첫만남이용권 금액까지 함께 — 지원금 계산에 쓴다. */
+export function 자녀목록(p: Pick<PersonaInput, "자녀수" | "첫째출생연도" | "둘째출생연도" | "첫만남첫째" | "첫만남둘째">): { 출생: number; 첫만남: number }[] {
+  const 첫만남 = [p.첫만남첫째, p.첫만남둘째];
+  return 출생연도들(p).map((출생, i) => ({ 출생, 첫만남: 첫만남[i] ?? 0 }));
 }

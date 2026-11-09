@@ -208,7 +208,15 @@ export default function Compare() {
         </Heading>
 
         <p className={s.note} style={{ marginBottom: 14 }}>
-          {개선.사유} 첫째 출산({개선.대환연도}) 이후 대환할 수 있습니다.
+          {개선.적용가능 ? (
+            <>
+              {개선.사유} 첫째 출산({개선.대환연도}) 이후 대환할 수 있습니다.
+            </>
+          ) : (
+            <>
+              <StatusBadge status="적용 불가" /> {개선.사유}
+            </>
+          )}
           <InfoTip
             label="2년 내 출산한 무주택 세대주, 보증금 수도권 5억 이하, 한도 2.4억 원이 요건입니다."
             sources={["S15"]}

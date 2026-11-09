@@ -3,7 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { assumptionOf, type PersonaInput } from "../../lib/data/persona";
-import { 고객확인항목, 재무목표 } from "../../lib/data/checklist";
+import { 고객확인항목 } from "../../lib/data/checklist";
+import { goalDetailText, goalLabel, goalStatusLabel, goalTargetLabel, priorityLabel, selectedGoals, 반영전 } from "../../lib/goals";
 import {
   가계동향전체가구월평균소비지출,
   생활비소계,
@@ -58,6 +59,7 @@ export default function Information() {
   const { input, equity, client, updateClient } = usePlan();
   const [탭상태, set탭] = useState<탭종류>("소득");
   const 완료 = client.informationChecks;
+  const 선택목표 = selectedGoals(client.goals);
 
   const 소득2026 = 연도별소득(input, 2026);
   const 소득시작 = 연도별소득(input, input.시작연도);
@@ -360,20 +362,41 @@ export default function Information() {
       )}
 
       <section className={s.panel}>
-        <Heading tag="GOALS" title="재무목표 4가지">
-          <span className={s.badge}>{재무목표.length}건</span>
+        <Heading tag="GOALS" title="고객이 선택한 재무목표">
+          <span className={s.badge}>{선택목표.length}건</span>
         </Heading>
-        <div className={s.three}>
-          {재무목표.map((g) => (
-            <div key={g.순서}>
-              <span className={s.eyebrow}>0{g.순서}</span>
-              <h3 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {g.목표} <StatusBadge status={g.상태} />
-              </h3>
-              <p>{g.순서 === 1 ? `${input.시작연도}년 결혼 · 비용 ${formatKRW(input.결혼비용)}` : g.순서 === 2 ? `희망 주택 가격 ${formatKRW(input.희망매매가)} 기준으로 주거 대안 비교` : g.순서 === 3 ? `첫째 ${input.첫째출생연도}년 · 둘째 ${input.둘째출생연도}년 · 출생월 ${input.출생월}월 가정` : g.내용}</p>
-            </div>
-          ))}
-        </div>
+        {선택목표.length === 0 ? (
+          <p className={s.note}>
+            선택한 재무목표가 없습니다. 「고객 정보 수정」에서 목표를 체크하면 이 화면과 리포트에 함께 표시됩니다.
+          </p>
+        ) : (
+          <div className={s.three}>
+            {선택목표.map((goal, i) => (
+              <div key={goal.id}>
+                <span className={s.eyebrow}>{String(i + 1).padStart(2, "0")}</span>
+                <h3 style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  {goalLabel(goal)} <StatusBadge status={goalStatusLabel(goal)} />
+                </h3>
+                <p>
+                  {goalTargetLabel(goal)} · 우선순위 {priorityLabel[goal.priority]}
+                  <br />
+                  {goalDetailText(goal)}
+                  {반영전(goal) && (
+                    <>
+                      <br />
+                      <b>목표 등록됨 · 현금흐름 반영 전</b>
+                    </>
+                  )}
+                  <br />
+                  <small style={{ color: "#97a3b4" }}>
+                    금액 출처: {goal.source.label}
+                    {goal.source.referenceDate ? ` (${goal.source.referenceDate} 기준)` : ""}
+                  </small>
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className={s.panel}>
