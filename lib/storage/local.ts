@@ -9,6 +9,7 @@ import {
   LEGACY_CHECKLIST_KEY,
   STORAGE_KEY,
   STORAGE_KEY_V1,
+  STORAGE_KEY_V2,
   migrateStored,
   serialize,
 } from '../client-migrate';
@@ -28,7 +29,12 @@ function item(key: string): string | null {
 
 export function 읽기(): 저장결과 {
   try {
-    const r = migrateStored(item(STORAGE_KEY), item(STORAGE_KEY_V1), item(LEGACY_CHECKLIST_KEY));
+    const r = migrateStored(
+      item(STORAGE_KEY),
+      item(STORAGE_KEY_V2),
+      item(STORAGE_KEY_V1),
+      item(LEGACY_CHECKLIST_KEY),
+    );
     if (r.migrated) {
       try {
         localStorage.setItem(STORAGE_KEY, serialize(r.clients));

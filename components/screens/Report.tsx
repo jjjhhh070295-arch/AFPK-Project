@@ -297,6 +297,12 @@ export default function Report() {
             ` · 희망수익률과의 차이 ${배분리포트.지표.희망차이}%p`}
         </p>
 
+        {배분리포트.적자경고 && (
+          <p className={s.note}>
+            <b>유지 가능성</b> {배분리포트.적자경고}
+          </p>
+        )}
+
         <h3>아직 채우지 못한 목표</h3>
         {배분리포트.미충족.length === 0 ? (
           <p className={s.muted}>지금 배분으로 모든 목표의 월 필요액을 채웠습니다.</p>
@@ -304,7 +310,8 @@ export default function Report() {
           <ul className={s.checks}>
             {배분리포트.미충족.map((m) => (
               <li key={m.이름}>
-                <b>{m.이름}</b> {formatKRW(m.부족)} 부족 — {m.설명}
+                <b>{m.이름}</b> {m.부족 > 0 ? `${formatKRW(m.부족)} 부족 — ` : ""}
+                {m.설명}
               </li>
             ))}
           </ul>

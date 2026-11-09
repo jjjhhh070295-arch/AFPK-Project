@@ -52,6 +52,20 @@ function GoalTab() {
         </div>
       </div>
 
+      {배분.적자경고 && (
+        <div className={a.review}>
+          <b>이 배분을 유지할 수 없는 연도</b>
+          <ul>
+            <li>{배분.적자경고.문구}</li>
+            {배분.적자경고.부족연도.map((y) => (
+              <li key={y.연도}>
+                {y.연도}년 — 월 여유 {formatKRW(y.월여유)} · {formatKRW(y.모자람)} 모자람
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {배분.항목.map((item) => (
         <div key={item.키} className={a.row}>
           <div className={a.rowHead}>
@@ -92,6 +106,7 @@ function GoalTab() {
             onChange={(e) => 바꾸기(item.키, Number(e.target.value))}
             style={{ width: "100%", accentColor: "#285bd3" }}
           />
+          {item.안내 && <p className={`${a.recommend} ${a.changed}`}>{item.안내}</p>}
           <p className={a.recommend}>
             추천 {formatKRW(item.추천)}
             {item.금액 !== item.추천 && (

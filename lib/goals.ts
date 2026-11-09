@@ -337,9 +337,12 @@ export function sampleGoals(input: Pick<PersonaInput, '결혼비용' | '희망�
         return {
           ...goal,
           selected: true,
+          // 14억 매수는 **향후 목표이고 시점이 미확정**이다 (페르소나 자료).
+          // 목표 시점을 비워 둔다 — 결혼 연도로 적어 두면 월 필요 적립액이
+          // 1억 원대로 잡혀 「지금 당장 모아야 하는 돈」처럼 보인다.
           status: 'draft',
           priority: 'high',
-          targetDate: String(input.시작연도),
+          targetDate: null,
           targetAmount: input.희망매매가,
           source: manualSource('고객 희망 가격'),
           // 희망 지역은 페르소나 자료가 서울을 전제로 적어 둔 것을 따른다 —
@@ -347,7 +350,7 @@ export function sampleGoals(input: Pick<PersonaInput, '결혼비용' | '희망�
           // 생애최초LTV 70%도 「서울 전역 규제지역(10·15)」 근거다 (persona.ts).
           // 자치구는 자료에 없으므로 적지 않는다. 서울은 전역이 토허제 구역이라
           // 자치구를 몰라도 판정된다.
-          notes: '매수·전세·반전세·월세를 같은 기준으로 비교합니다.',
+          notes: '향후 내 집 마련 · 시점 미확정. 매수·전세·반전세·월세를 같은 기준으로 비교합니다.',
           details: { 지역: '서울특별시', 단지: '', 전용면적: null, 거래유형: '매매' as const },
         };
       case 'retirement':
