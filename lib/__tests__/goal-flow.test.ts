@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEMO_PASSWORD, DEMO_USERNAME } from '../auth';
+import { 기본배분설정 } from '../allocation/allocation';
 import { defaultInput, type PersonaInput } from '../data/persona';
 import { defaultSettings, sampleClient, type ClientRecord } from '../plan';
 import { validateInput } from '../client-fields';
@@ -42,6 +43,7 @@ function 신규고객저장(name: string, goals: FinancialGoal[], draft: Persona
       isExample: false,
       createdAt: now,
       updatedAt: now,
+      allocation: 기본배분설정(),
       input,
       initialInput: { ...input },
       settings: defaultSettings(),

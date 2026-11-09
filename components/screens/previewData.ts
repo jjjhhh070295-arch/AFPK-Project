@@ -3,7 +3,12 @@
  * 메뉴 순서는 재무설계 6단계 순서와 같다 (SPEC 1장).
  */
 
+export type ScreenKey =
+  | 'chat' | 'info' | 'dashboard' | 'compare' | 'execution' | 'allocation' | 'report';
+
 export type ScreenMeta = {
+  /** `?step=` 변환과 React key 에 쓰는 안정된 식별자. 순서가 바뀌어도 그대로다. */
+  키: ScreenKey;
   단계: number;
   이름: string;
   /** 사이드바 아이콘 kind */
@@ -16,6 +21,7 @@ export type ScreenMeta = {
 
 export const steps: ScreenMeta[] = [
   {
+    키: 'chat',
     단계: 1,
     이름: "AI 상담",
     icon: 2,
@@ -25,6 +31,7 @@ export const steps: ScreenMeta[] = [
     단계설명: "상담 범위와 개인정보 원칙을 먼저 맞추고, 고객 개요를 정리합니다.",
   },
   {
+    키: 'info',
     단계: 2,
     이름: "재무정보",
     icon: 1,
@@ -34,6 +41,7 @@ export const steps: ScreenMeta[] = [
     단계설명: "소득·자산·생활비·자녀 입력값과 재무목표 4개, 확인이 필요한 12항목입니다.",
   },
   {
+    키: 'dashboard',
     단계: 3,
     이름: "재무진단",
     icon: 0,
@@ -43,6 +51,7 @@ export const steps: ScreenMeta[] = [
     단계설명: "결혼 시점 자기자금을 산출하고 목표의 현실성을 점검합니다.",
   },
   {
+    키: 'compare',
     단계: 4,
     이름: "주거안 비교",
     icon: 3,
@@ -52,6 +61,7 @@ export const steps: ScreenMeta[] = [
     단계설명: "주거안 4개와 10년 현금흐름, 개선안·노후 시나리오를 비교합니다.",
   },
   {
+    키: 'execution',
     단계: 5,
     이름: "실행·점검",
     icon: 4,
@@ -61,6 +71,17 @@ export const steps: ScreenMeta[] = [
     단계설명: "선택한 설계안을 언제 무엇부터 할지 타임라인으로 옮깁니다.",
   },
   {
+    키: 'allocation',
+    단계: 5,
+    이름: "자산배분",
+    icon: 0,
+    제목: "목표별 자산배분",
+    부제: "월 여유자금을 목표에 나누고, 투자 비중을 정합니다.",
+    eyebrow: "STEP 5 · ALLOCATION",
+    단계설명: "비상자금·연금·내 집 마련에 월 금액을 나누고, 남은 일반 투자금의 안전/투자 비중과 포트폴리오를 정합니다.",
+  },
+  {
+    키: 'report',
     단계: 6,
     이름: "내 리포트",
     icon: 5,

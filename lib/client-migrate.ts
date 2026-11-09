@@ -4,6 +4,12 @@
  * `localStorage` 를 직접 만지지 않는 순수 함수만 둔다 — `lib/client-store.ts` 가
  * 읽은 문자열을 넘기고, 테스트는 같은 함수를 그대로 호출한다.
  *
+ * v2 안에서의 추가 (저장 버전은 2 그대로다)
+ * - `ClientRecord.allocation` 추가. 없으면 `ensureAllocation` 이 기본값을 채운다.
+ *   **버전을 올리지 않는 이유**: 읽는 쪽에서 기본값을 채우면 되는 추가 필드라서
+ *   키를 바꾸면 기존 v2 자료를 못 읽게 될 위험만 생긴다. 기존 고객·목표·설계
+ *   설정·체크리스트는 그대로 보존되고, 두 번 읽어도 값이 바뀌지 않는다.
+ *
  * v1 → v2 변환 내용
  * - `ClientRecord.goals` 추가. 기존 고객을 지우거나 예시 고객 하나로 초기화하지 않는다.
  * - 예시 고객(김OO 부부)은 결혼·자녀·내 집 마련·노후 목표가 선택된 상태로 변환한다.
@@ -15,6 +21,7 @@
  * 모든 변환은 멱등이다. 같은 자료에 두 번 적용해도 목표가 중복되지 않는다.
  */
 
+import { ensureAllocation } from './allocation/allocation';
 import { sampleClient, type ClientRecord, type PlanSettings } from './plan';
 import { validateInput } from './client-fields';
 import { 출생연도들 } from './data/persona';
@@ -172,6 +179,8 @@ export function normalizeClient(raw: unknown, legacyChecklist?: Record<string, b
     ...base,
     checklist,
     goals: ensureGoalCatalog(storedGoals),
+    // 멱등이다 — 이미 있으면 그 값을 그대로 쓴다.
+    allocation: ensureAllocation((base as { allocation?: unknown }).allocation),
   };
 }
 

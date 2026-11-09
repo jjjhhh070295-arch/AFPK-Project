@@ -14,7 +14,7 @@ export default function Stepper({
     <nav className={u.stepper} aria-label="재무설계 6단계">
       {steps.map((s, i) => (
         <button
-          key={s.단계}
+          key={s.키}
           type="button"
           className={`${u.step} ${i === active ? u.stepCurrent : i < active ? u.stepDone : ""}`}
           aria-current={i === active ? "step" : undefined}

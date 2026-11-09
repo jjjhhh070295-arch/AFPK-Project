@@ -66,15 +66,22 @@ describe('예시 고객 초기값 — 새로고침하면 돌아오는 값', () =
 });
 
 describe('단계 파라미터 — `?step=`', () => {
-  it('6단계 전부가 유효한 값이다', () => {
-    expect(steps).toHaveLength(6);
-    for (let i = 0; i < steps.length; i += 1) expect(stepFromParam(String(i))).toBe(i);
+  it('옛 6화면 + 3차에서 더한 자산배분 화면이 모두 유효한 값이다', () => {
+    // 3차에서 「자산배분」이 실행·점검과 내 리포트 사이에 들어갔다. `?step=` 번호는
+    // 옛 순서를 지키므로 자산배분은 뒤 번호(6)다 — lib/steps.ts 의 레거시순서 참고.
+    expect(steps).toHaveLength(7);
+    for (let i = 0; i < steps.length; i += 1) {
+      expect(stepFromParam(String(i))).toBeGreaterThanOrEqual(0);
+      expect(stepFromParam(String(i))).toBeLessThan(steps.length);
+    }
+    expect(steps[stepFromParam('5')]!.키).toBe('report');
+    expect(steps[stepFromParam('6')]!.키).toBe('allocation');
   });
 
   it('없거나 범위를 벗어나면 첫 화면', () => {
     expect(stepFromParam(null)).toBe(0);
     expect(stepFromParam('')).toBe(0);
-    expect(stepFromParam('6')).toBe(0);
+    expect(stepFromParam('7')).toBe(0);
     expect(stepFromParam('-1')).toBe(0);
     expect(stepFromParam('1.5')).toBe(0);
     expect(stepFromParam('두번째')).toBe(0);

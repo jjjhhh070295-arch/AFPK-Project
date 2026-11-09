@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { 기본배분설정 } from '../allocation/allocation';
 import { defaultInput, type PersonaInput } from '../data/persona';
 import { defaultSettings, sampleClient, type ClientRecord } from '../plan';
 import { validateInput } from '../client-fields';
@@ -48,6 +49,7 @@ function v1Client(patch: Partial<Omit<ClientRecord, 'goals'>> = {}): Omit<Client
     isExample: false,
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
+    allocation: 기본배분설정(),
     input: { ...defaultInput, 결혼비용: 62_000_000, 희망매매가: 900_000_000 },
     initialInput: { ...defaultInput, 결혼비용: 62_000_000, 희망매매가: 900_000_000 },
     settings: { ...defaultSettings(), selected: '월세', 투자수익률: 0.045 },
