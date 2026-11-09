@@ -16,19 +16,50 @@ npm ci
 npm run dev     # http://localhost:3000
 ```
 
-로그인, API 키, 환경변수가 필요 없습니다. 백엔드·DB·외부 API를 쓰지 않고 전부 브라우저에서 계산합니다.
+환경변수 없이도 바로 뜹니다. 재무 계산은 전부 브라우저에서 하고 DB 는 없습니다.
+서버가 하는 일은 두 가지뿐입니다 — 세션 쿠키 발급·검증, 외부 시세 조회 프록시.
+
+- **로그인 없이 보려면 http://localhost:3000/demo** — 예시 고객의 6단계 화면(읽기 전용).
+- 고객 목록·등록·수정은 로그인이 필요합니다. 데모 계정 `1234` / `1234` 가 로그인 화면에 표시됩니다.
+- 개발 모드에서 `LIFEPLAN_SESSION_SECRET` 이 없으면 임시 키를 쓰고 콘솔에 경고합니다.
+  서버를 재시작하면 로그인이 풀립니다. 운영에서는 로그인이 막히므로 배포 전에 등록하세요
+  (아래 「환경변수」).
 
 ### 검사
 
 ```bash
 npm run lint        # ESLint
 npm run typecheck   # tsc --noEmit
-npm test            # vitest — 엑셀 대조 46개 + 엔진 동작 18개
+npm test            # vitest — 256개 (엑셀 대조 46개 포함)
 npm run build       # 프로덕션 빌드
 ```
 
 > `npm run build` 는 `.next` 를 다시 만듭니다. 개발 서버를 켜 둔 채로 빌드하면 개발 서버가 깨지니
 > 빌드 후에는 `npm run dev` 를 다시 실행하세요.
+
+## 경로
+
+| 경로 | 내용 | 로그인 | 저장 |
+|---|---|---|---|
+| `/` | 공개 랜딩 | 불필요 | — |
+| `/demo` | **예시 고객 `LP-2026-0004` 의 6단계 화면 — 읽기 전용** | 불필요 | **하지 않음** |
+| `/login` | 로그인 (데모 계정 `1234` / `1234` 를 화면에 표시) | 불필요 | — |
+| `/clients` · `/clients/new` | 고객 목록·검색 / 신규 등록 | 필요 | `localStorage` |
+| `/clients/[clientId]` · `/clients/[clientId]/edit` | 해당 고객의 6단계 화면 / 수정 | 필요 | `localStorage` |
+| `GET /api/market/housing` · `/api/market/vehicle` | 시세 조회 프록시 | 필요 (없으면 401) | — |
+
+로그인은 서버 인증입니다 — `lib/auth.ts` 의 HMAC-SHA256 서명 쿠키 `lifeplan_session`
+(httpOnly, 8시간)과 `app/clients/layout.tsx` 의 서버 redirect. 다만 고객 자료는 서버에
+저장되지 않고 브라우저 `localStorage` 에만 들어가므로, 이 로그인은 데이터 보호가 아니라
+**동선 게이트**입니다.
+
+### `/demo` — 계정 없이 보는 예시 고객
+
+- 1~6단계 이동, 가정값 슬라이더, 노후 패널, 재무목표 표시, 체크리스트 토글, 6단계 인쇄가 모두 됩니다.
+- **저장하지 않습니다.** 고객 레코드를 메모리에만 들고 있어 새로고침하면 초기값으로 돌아오고,
+  `localStorage` 를 읽지도 쓰지도 않으므로 플래너가 저장해 둔 고객 자료와 섞이지 않습니다.
+- 상단에 「예시 고객 · 읽기 전용 데모」 배지가 붙습니다.
+- 고객 목록·등록·수정과 시세 조회는 로그인을 유지합니다.
 
 ## 화면 — 재무설계 6단계
 
@@ -51,10 +82,22 @@ npm run build       # 프로덕션 빌드
 ```
 app/                      Next.js App Router
   layout.tsx              전역 레이아웃 · globals.css + print.css
-  page.tsx                진입점 → PersonaPreview
+  page.tsx                공개 랜딩 페이지
+  login/page.tsx          로그인 (세션 키가 없는 운영에서는 「서버 설정 필요」 안내)
+  demo/page.tsx           공개 예시 경로 → DemoWorkspace (로그인 없음 · 저장 없음)
+  clients/
+    layout.tsx            로그인 게이트 — 세션이 없으면 /login 으로 redirect
+    page.tsx              고객 목록 · new/ 등록 · [clientId]/ 6단계 · [clientId]/edit 수정
+  api/market/             시세 조회 프록시 (서버에서만 인증키를 읽는다)
+  actions.ts              로그인·로그아웃 Server Action
 
 components/
   PlanContext.tsx         입력값·선택한 설계안을 공유하는 React Context (재계산의 중심)
+                          readOnly 를 함께 넘겨 /demo 에서 저장·수정 링크를 숨긴다
+  portal/
+    DemoWorkspace.tsx     /demo 전용 — sampleClient() 를 useState 로만 보유
+    ClientList / ClientEditor / GoalPicker / Header / LoginForm
+    HousingLookup / VehicleLookup
   preview/
     PersonaPreview.tsx    사이드바 + 상단바 + 단계 전환 셸
     preview.module.css    기존 디자인 시안 스타일
@@ -70,6 +113,10 @@ components/
     print.css             A4 인쇄 스타일
 
 lib/
+  auth.ts                 세션 쿠키 서명·검증, LIFEPLAN_SESSION_SECRET 정책
+  demo.ts                 공개 예시 경로 상수 (경로·배지·안내 문구)
+  steps.ts                ?step= 파라미터 ↔ 화면 인덱스
+  client-store.ts         localStorage 저장 · client-migrate.ts 버전 변환
   data/                   엑셀 시트를 옮긴 데이터 레이어 (계산 없음)
     persona.ts            「가정」 시트 — 값·단위·상태·출처·셀 주소
     tables.ts             「교원봉급」「임금계수」「자녀」「생활비」
@@ -134,14 +181,41 @@ cf.시나리오.반전세.최저월여유;      // -624,919
 
 ## 환경변수
 
-`.env.example` 에 변수명과 발급 안내가 있습니다. 값을 쓰려면 `.env.local` 로 복사해서 채우세요.
-`.env*` 는 커밋하지 않습니다. 인증키는 **서버에서만** 읽고 브라우저·localStorage·로그에 넣지 않습니다.
+`.env.example` 에 **변수명과 발급 안내만** 있습니다 — 값은 적지 않습니다. 쓰려면 `.env.local`
+로 복사해서 채우세요. `.env*` 는 커밋하지 않습니다. 서명 키와 인증키는 **서버에서만** 읽고
+브라우저·`localStorage`·로그에 넣지 않습니다.
 
-| 이름 | 용도 | 없으면 |
-|---|---|---|
-| `LIFEPLAN_SESSION_SECRET` | 로그인 세션 쿠키 HMAC 서명 키 | 프로세스마다 임의 키 → Vercel 에서 **임의 로그아웃**. 배포 환경에는 반드시 등록 |
-| `MOLIT_REAL_ESTATE_API_KEY` | 아파트 매매 실거래가 조회 | 개발 모드는 「데모 데이터」 배지가 붙은 fixture, 운영은 설정 안내 표시 |
-| `VEHICLE_MARKET_PROVIDER` | 자동차 시세 provider 선택 | `manual` 로 동작 |
+설정이 필요한 변수는 **두 개**입니다.
+
+### 1. `LIFEPLAN_SESSION_SECRET` — 로그인 세션 쿠키 서명 키 (필수)
+
+`lifeplan_session` 쿠키를 HMAC-SHA256 으로 서명하는 키입니다. 32바이트 이상의 임의
+문자열을 넣습니다.
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+없거나 빈 문자열이거나 **32자 미만**이면
+
+| 환경 | 동작 |
+|---|---|
+| 개발 (`npm run dev`) | 프로세스별 임시 임의 키 + 콘솔 경고 1회. 서버를 재시작하면 로그인이 풀립니다 |
+| 운영 (`npm run build && npm start`, Vercel) | **로그인 차단.** 로그인 화면에 「서버 설정 필요」와 키 생성 방법을 표시합니다 |
+
+운영에서 막는 이유: 인스턴스마다 다른 임의 키를 쓰면 A 가 발급한 쿠키를 B 가 검증하지 못해
+**임의 로그아웃**이 나고, 짧은 키는 서명을 사실상 무의미하게 만듭니다. 추측 가능한 키로
+세션을 발급하는 것보다 로그인을 막는 쪽이 안전합니다.
+공개 예시 경로 `/demo` 는 세션을 쓰지 않으므로 이 상태에서도 열립니다.
+
+### 2. `MOLIT_REAL_ESTATE_API_KEY` — 아파트 매매 실거래가 조회 (선택)
+
+공공데이터포털에서 발급하는 인증키입니다(발급 절차는 아래 「주택 시세 조회」). 없으면
+개발 모드는 「데모 데이터」 배지가 붙은 fixture 를 보여주고, 운영은 조회 설정이 끝나지
+않았다고 안내합니다(503). 조회는 로그인한 플래너만 할 수 있습니다.
+
+그 밖에 `VEHICLE_MARKET_PROVIDER` 가 있지만 지금 고를 수 있는 값은 `manual` 하나여서
+비워 두면 됩니다.
 
 ### 주택 시세 조회 (아파트 매매 실거래가)
 
@@ -193,7 +267,9 @@ Vercel 에 그대로 올라갑니다. `vercel.json` 은 **두지 않았습니다
 1. [vercel.com/new](https://vercel.com/new) → **Import Git Repository** → 이 저장소 선택.
 2. Framework Preset 이 **Next.js** 로 잡히는지만 확인하고 나머지는 손대지 않습니다.
    Build Command `next build`, Output Directory `.next`, Install Command `npm ci` 가 기본값입니다.
-3. Environment Variables 는 **비워 둡니다.**
+3. Environment Variables 에 **`LIFEPLAN_SESSION_SECRET` 을 Production·Preview 양쪽에 등록합니다.**
+   없으면 로그인이 막힙니다(공개 예시 경로 `/demo` 는 열립니다).
+   `MOLIT_REAL_ESTATE_API_KEY` 는 실거래가 조회를 쓸 때만 등록합니다.
 4. Node.js Version 은 `package.json` 의 `engines.node` (`>=20`) 를 따릅니다.
 5. Deploy.
 
@@ -225,5 +301,9 @@ npm run build && npm start   # http://localhost:3000
 ## 원본 자료
 
 수치의 출처인 엑셀·PDF·DOCX 원본은 **저장소에 넣지 않습니다**(`.gitignore` 에서 `*.xlsx`,
-`*.docx`, `*.pdf` 제외). 필요한 값은 전부 `lib/data/` 로 옮겼고, 각 값에 원본 셀 주소를 주석으로
-남겨 두어 대조할 수 있게 했습니다.
+`*.docx`, `*.pdf` 제외). 보관 위치는 저장소 바로 옆 폴더
+`C:\dev\afpk 찐막\자료\` (엑셀 v4 포함, 커밋 금지)입니다.
+
+필요한 값은 전부 `lib/data/` 로 옮겼고, 각 값에 원본 셀 주소를 주석으로 남겨 두어 대조할 수
+있게 했습니다. 원본 폴더가 없는 환경에서는 `lib/data/` 와 `docs/VERIFICATION.md` 를 기준으로
+작업하면 됩니다.

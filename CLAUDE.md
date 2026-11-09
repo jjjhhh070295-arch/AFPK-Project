@@ -3,36 +3,63 @@
 AFPK 영 플래너 챌린지 2026 출품 웹앱. 가상 고객 「김OO 부부」(LP-2026-0004)의 재무설계를 6단계 화면으로 보여준다.
 배포: https://afpk-project.vercel.app (main merge 시 Vercel 자동 배포)
 
-## 화면 구조 (팀원 포털 커밋 `d4c8545` 이후)
+## 화면 구조
 
-첫 화면은 6단계 화면이 아니라 **공개 랜딩 페이지**다. 6단계 화면은 고객 상세 경로 아래로 들어갔다.
+첫 화면은 6단계 화면이 아니라 **공개 랜딩 페이지**다. 6단계 화면은 고객 상세 경로 아래에 있고,
+심사위원용 **공개 예시 경로 `/demo`** 가 따로 있다.
 
-| 경로 | 내용 | 로그인 |
-|---|---|---|
-| `/` | 공개 랜딩 ("LIFE, PLANNED TOGETHER") | 불필요 |
-| `/login` | 로그인. 데모 계정 `1234` / `1234` 가 화면에 표시된다 | 불필요 |
-| `/clients` | 고객 목록·검색 | **필요** |
-| `/clients/new` | 신규 고객 등록 | **필요** |
-| `/clients/[clientId]` | 해당 고객의 **재무설계 6단계 화면** | **필요** |
-| `/clients/[clientId]/edit` | 고객 프로필·재무정보 수정 | **필요** |
+| 경로 | 내용 | 로그인 | 저장 |
+|---|---|---|---|
+| `/` | 공개 랜딩 ("LIFE, PLANNED TOGETHER") | 불필요 | — |
+| `/demo` | 예시 고객 `LP-2026-0004` 의 **6단계 화면, 읽기 전용** | 불필요 | **하지 않음** |
+| `/login` | 로그인. 데모 계정 `1234` / `1234` 가 화면에 표시된다 | 불필요 | — |
+| `/clients` | 고객 목록·검색 | **필요** | `localStorage` |
+| `/clients/new` | 신규 고객 등록 | **필요** | `localStorage` |
+| `/clients/[clientId]` | 해당 고객의 **재무설계 6단계 화면** | **필요** | `localStorage` |
+| `/clients/[clientId]/edit` | 고객 프로필·재무정보 수정 | **필요** | `localStorage` |
+| `GET /api/market/housing`, `/api/market/vehicle` | 시세 조회 프록시 | **필요** (없으면 401) | — |
 
 - 로그인은 서버 인증이다. `lib/auth.ts` 가 HMAC-SHA256 서명 쿠키 `lifeplan_session`(httpOnly, 8시간)을 발급하고, `app/clients/layout.tsx` 가 서버에서 세션을 확인해 없으면 `/login` 으로 redirect 한다. 브라우저 저장 기반 가짜 로그인이 아니다.
 - 고객 자료는 서버에 저장되지 않는다. `lib/client-store.ts` 가 브라우저 `localStorage` 에만 넣는다. 따라서 이 로그인은 데이터 보호가 아니라 **동선 게이트**다.
 - 6단계 화면 본체는 `components/preview/PersonaPreview.tsx`, 단계별 화면은 `components/screens/`, 공통 계산 결과는 `components/PlanContext.tsx` → `lib/plan.ts` 의 `calculatePlan`.
 
+### 공개 예시 경로 `/demo` — 건드릴 때 지킬 것
+
+`app/demo/page.tsx` → `components/portal/DemoWorkspace.tsx` → 기존 `PersonaPreview`.
+심사위원이 계정 없이 6단계를 전부 보는 경로다.
+
+- `/clients/*` **밖**에 둔다. 거기로 옮기면 로그인 게이트에 걸려 목적이 사라진다.
+- `lib/client-store.ts`(=`localStorage`)를 쓰지 않는다. `sampleClient()` 를 `useState` 로만 들고
+  있어 값을 바꿔도 저장되지 않고 새로고침하면 초기값으로 돌아온다. 플래너가 저장한 자료와 섞이면 안 된다.
+- 되는 것: 1~6단계 이동, 가정값 슬라이더, 노후 패널, 재무목표 표시, 체크리스트 토글, 인쇄.
+  되지 않는 것: 저장, 고객 목록·등록·수정, 시세 조회.
+- 읽기 전용 여부는 `PlanContext` 의 `readOnly` 로 전달한다. 화면에 로그인이 필요한 링크를 새로
+  넣을 때는 `readOnly` 일 때 숨긴다.
+- 상단 「예시 고객 · 읽기 전용 데모」 배지와 안내 문구는 `lib/demo.ts` 에 있다.
+
 ## 환경변수
 
-| 이름 | 용도 | 필요 여부 |
-|---|---|---|
-| `LIFEPLAN_SESSION_SECRET` | 세션 쿠키 HMAC 서명 키 | **Vercel 에 반드시 설정.** 없으면 `lib/auth.ts` 가 프로세스별 임의 키를 쓰므로, 람다 인스턴스가 여러 개인 Vercel 에서 **임의 로그아웃**이 발생한다 |
+모두 **서버에서만** 읽는다. 브라우저·`localStorage`·로그·커밋에 넣지 않는다.
+`.env` 는 커밋하지 않는다 — 변수명과 발급 안내만 `.env.example` 에 둔다.
 
-`.env` 는 커밋하지 않는다. 변수명과 발급 안내만 `.env.example` 에 둔다.
+| 이름 | 용도 | 없거나 잘못되면 |
+|---|---|---|
+| `LIFEPLAN_SESSION_SECRET` | 세션 쿠키 HMAC 서명 키 | **운영은 로그인 차단**, 개발은 임시 키 + 콘솔 경고 |
+| `MOLIT_REAL_ESTATE_API_KEY` | 아파트 매매 실거래가 조회 | 운영은 조회 설정 안내(503), 개발은 「데모 데이터」 fixture |
+| `VEHICLE_MARKET_PROVIDER` | 자동차 시세 provider 선택 | `manual` 로 동작 |
+
+`LIFEPLAN_SESSION_SECRET` 이 없거나 빈 문자열이거나 **32자 미만**이면
+
+- 개발 모드: 프로세스별 임시 임의 키 + 콘솔 경고 1회. 서버를 재시작하면 로그인이 풀린다.
+- 운영(production): 로그인을 막고 「서버 설정 필요」를 안내한다. 추측 가능한 키로 세션을
+  발급하는 것보다 막는 쪽이 안전하다. `/demo` 는 세션을 쓰지 않으므로 이 상태에서도 열린다.
+- 이 정책은 `lib/__tests__/auth-secret.test.ts` 가 고정한다. 느슨하게 바꾸지 않는다.
 
 ## 먼저 읽을 것
 - docs/SPEC.md — 구현 명세(화면 ↔ 재무설계 6단계 매핑, 계산 규칙)
 - docs/VERIFICATION.md — 엑셀 대조·1차 출처 대조·노후 모델 수정 기록 (대회 부록의 원천)
 - docs/PR_BODY.md — 지금까지의 변경 요약
-- docs/HANDOFF.md — 대회·페르소나·분석 결과·남은 일 인수인계
+- docs/HANDOFF.md — 대회·페르소나·분석 결과·경로 구조·환경변수·남은 일 인수인계
 - docs/LOCAL-PREVIEW.md — 포털·로그인·저장 구조
 - docs/ROADMAP-goals.md — 고객별 재무목표 작업의 지시 전문과 진행 상태
 - README.md — 실행·배포 방법
@@ -55,4 +82,8 @@ AFPK 영 플래너 챌린지 2026 출품 웹앱. 가상 고객 「김OO 부부�
 `AGENTS.md` 는 `next dev` 가 자동 생성하며 gitignore 대상이다. Next 16 API 는 학습 데이터와 다를 수 있으므로 구현 전 `node_modules/next/dist/docs/` 의 해당 가이드를 확인한다.
 
 ## 원본 자료
-현금흐름표 엑셀 v4·페르소나 PDF는 이 노트북에 없을 수 있다. 없으면 lib/data 와 docs/VERIFICATION.md 를 기준으로 작업한다.
+
+**`C:\dev\afpk 찐막\자료\` (엑셀 v4 포함, 커밋 금지)** — 저장소 바로 옆 폴더다.
+저장소 안으로 복사하지 않는다. 폴더가 없는 노트북에서는 `lib/data` 와
+`docs/VERIFICATION.md` 를 기준으로 작업한다 — 필요한 값은 전부 옮겨져 있고
+각 값에 원본 셀 주소가 주석으로 남아 있다.

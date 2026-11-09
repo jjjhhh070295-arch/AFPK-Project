@@ -22,6 +22,11 @@ import {
 
 export type PlanState = {
   client: ClientRecord;
+  /**
+   * 공개 예시 경로(`/demo`)처럼 저장하지 않는 화면인지.
+   * 켜지면 변경은 메모리에만 남고, 로그인이 필요한 경로로 가는 링크를 숨긴다.
+   */
+  readOnly: boolean;
   result: ReturnType<typeof calculatePlan>;
   updateClient: (update: (client: ClientRecord) => ClientRecord) => void;
   input: PersonaInput;
@@ -83,16 +88,17 @@ export type PlanState = {
 
 const Ctx = createContext<PlanState | null>(null);
 
-export function PlanProvider({ children, client, onUpdate }: {
+export function PlanProvider({ children, client, onUpdate, readOnly = false }: {
   children: React.ReactNode; client: ClientRecord;
   onUpdate: (update: (client: ClientRecord) => ClientRecord) => void;
+  readOnly?: boolean;
 }) {
   const { input, settings } = client;
   const { selected, 대환적용, 대환금리, 투자수익률, 노후충격, 생활수준, 생활비방식, 보수적연금, 퇴직급여반영, 퇴직연금설정, 연금override } = settings;
   const result = useMemo(() => calculatePlan(input, settings), [input, settings]);
   const patchSettings = (patch: Partial<ClientRecord["settings"]>) => onUpdate(c => ({ ...c, settings: { ...c.settings, ...patch } }));
   const value: PlanState = {
-    client, result, updateClient: onUpdate, input,
+    client, readOnly, result, updateClient: onUpdate, input,
     setInput: patch => onUpdate(c => ({ ...c, input: { ...c.input, ...patch } })),
     reset: () => onUpdate(c => ({ ...c, input: { ...c.initialInput }, settings: defaultSettings() })),
     changed: (Object.keys(defaultInput) as (keyof PersonaInput)[]).filter(k => input[k] !== client.initialInput[k]),

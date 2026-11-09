@@ -56,7 +56,7 @@ function Row({
 }
 
 export default function Information() {
-  const { input, equity, client, updateClient } = usePlan();
+  const { input, equity, client, updateClient, readOnly } = usePlan();
   const [탭상태, set탭] = useState<탭종류>("소득");
   const 완료 = client.informationChecks;
   const 선택목표 = selectedGoals(client.goals);
@@ -66,7 +66,7 @@ export default function Information() {
 
   return (
     <>
-      <div className={s.actions}><span>{client.name}의 입력한 재무정보입니다.</span><Link className={s.primary} href={`/clients/${client.id}/edit`}>전체 재무정보 수정</Link></div>
+      <div className={s.actions}><span>{client.name}의 입력한 재무정보입니다.</span>{readOnly ? <span className={s.muted}>읽기 전용 데모 — 아래 가정값은 바꿔 볼 수 있지만 저장되지 않습니다.</span> : <Link className={s.primary} href={`/clients/${client.id}/edit`}>전체 재무정보 수정</Link>}</div>
       <AssumptionPanel />
 
       <div className={s.steps}>

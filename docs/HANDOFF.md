@@ -1,4 +1,6 @@
-# AFPK 영 플래너 챌린지 2026 — 프로젝트 인수인계 (2026-11-09 기준)
+# AFPK 영 플래너 챌린지 2026 — 프로젝트 인수인계
+
+> 기준: 2026-11-09, 브랜치 `fix/judge-access` (심사위원 공개 예시 경로 + 세션 키 정책).
 
 ## 1. 대회와 제출물
 - 대회: IFPK AFPK 영 플래너 챌린지 2026, **B안(가상 고객)**
@@ -43,45 +45,106 @@
 ## 5. 개발 환경
 - GitHub: jjjhhh070295-arch/AFPK-Project, 팀원 GitHub: baksangbak
 - 스택: Next.js 16 · React 19 · TypeScript strict · CSS Modules · Recharts · Vitest 5
-- 배포: Vercel (팀 "jiho's projects"), main = Production 자동 배포, 브랜치·PR = Preview(로그인 보호)
+- 배포: Vercel (팀 "jiho's projects"), main = Production 자동 배포, 브랜치·PR = Preview
+- 모든 응답에 `X-Robots-Tag: noindex, nofollow`·`X-Frame-Options: DENY` (`next.config.mjs`). 가명 사례지만 공개 URL 이므로 그대로 둔다
 - 주요 문서(저장소 docs/): SPEC.md(구현 명세), VERIFICATION.md(검증 기록 = 부록 원천), PR_BODY.md(변경 요약), AUDIT.md, LOCAL-PREVIEW.md(포털·로그인·저장), ROADMAP-goals.md(재무목표 작업 지시·진행)
-- 테스트 **117개**(엑셀 대조 46개 포함) — 항상 통과 유지
+- 테스트 **256개**(엑셀 대조 46개 포함) — 항상 통과 유지. 커밋 전 `npm run lint && npm run typecheck && npm test && npm run build`
 - 규칙은 저장소 루트 `CLAUDE.md` 참조
 
-### 5-1. 화면 구조가 바뀌었다 (팀원 포털 커밋 `d4c8545`, 2026-11-08)
+### 5-1. 화면 구조 — 첫 화면은 6단계 화면이 아니다
 
-인수인계 이전 버전은 첫 화면이 곧 6단계 화면이었다. 지금은 다르다.
+인수인계 이전 버전은 첫 화면이 곧 6단계 화면이었다. 팀원 포털 커밋 `d4c8545`(2026-11-08)
+이후로 6단계 화면은 고객 상세 경로 아래로 들어갔고, 심사위원용 공개 예시 경로가 따로 있다.
 
-- **첫 화면 `/` 은 공개 랜딩 페이지**다 ("LIFE, PLANNED TOGETHER"). 6단계 화면이 아니다.
-- **6단계 화면은 `/clients/[clientId]` 로 이동했다.** 예시 고객은 `/clients/LP-2026-0004`.
-- 사이에 고객 포털이 생겼다: `/login`, `/clients`(목록·검색), `/clients/new`(등록), `/clients/[clientId]/edit`(수정).
-- **로그인이 생겼다.** 데모 계정 아이디 `1234` / 비밀번호 `1234`, 로그인 화면에 표시되고 「데모 계정 채우기」 버튼이 있다.
-  - 서버 인증이다. `lib/auth.ts` 의 HMAC 서명 쿠키 `lifeplan_session`(httpOnly, 8시간) + `app/clients/layout.tsx` 의 서버 redirect.
-  - `/clients/*` 전체가 로그아웃 상태에서 **307 → /login**. 심사위원이 랜딩의 「예시 고객 살펴보기」를 눌러도 로그인 화면이 먼저 나온다. 공개 예시 경로는 별도 브랜치에서 작업 예정.
-- 고객 자료는 서버에 가지 않는다. 브라우저 `localStorage` 의 `lifeplan.clients.v1`(이번 작업에서 `v2` 로 상승)에만 저장된다. 외부 전송 코드는 없다(`fetch`·분석 스크립트 0건).
+| 경로 | 내용 | 로그인 | 저장 |
+|---|---|---|---|
+| `/` | 공개 랜딩 ("LIFE, PLANNED TOGETHER") | 불필요 | — |
+| `/demo` | **공개 예시 경로** — 예시 고객 `LP-2026-0004` 의 6단계, 읽기 전용 | **불필요** | **하지 않음** |
+| `/login` | 로그인. 데모 계정 `1234` / `1234` 를 화면에 표시 | 불필요 | — |
+| `/clients` | 고객 목록·검색 | 필요 | `localStorage` |
+| `/clients/new` | 신규 고객 등록 | 필요 | `localStorage` |
+| `/clients/[clientId]` | 해당 고객의 6단계 화면 | 필요 | `localStorage` |
+| `/clients/[clientId]/edit` | 고객 프로필·재무정보 수정 | 필요 | `localStorage` |
+| `GET /api/market/housing`, `/api/market/vehicle` | 시세 조회 프록시 | **필요** (없으면 401) | — |
+
+- **로그인은 서버 인증이다.** `lib/auth.ts` 의 HMAC-SHA256 서명 쿠키 `lifeplan_session`
+  (httpOnly, `sameSite=lax`, 8시간) + `app/clients/layout.tsx` 의 서버 redirect.
+  데모 계정 아이디 `1234` / 비밀번호 `1234` 가 로그인 화면에 표시되고 「데모 계정 채우기」 버튼이 있다.
+- `/clients/*` 전체가 로그아웃 상태에서 **307 → `/login`**.
+- 고객 자료는 서버에 가지 않는다. 브라우저 `localStorage` 의 `lifeplan.clients.v2` 에만 저장된다.
+  외부 전송 코드는 없다. 따라서 이 로그인은 데이터 보호가 아니라 **동선 게이트**다.
 - 예시 고객 `LP-2026-0004` 는 `lib/plan.ts` 의 `sampleClient()` 가 항상 생성하므로 저장소가 비어도 존재한다.
 - 계산은 `lib/plan.ts` 의 `calculatePlan` 하나로 통합되어 비교·실행·리포트가 같은 결과를 공유한다. `lib/calc` 는 무수정.
 
-### 5-2. 환경변수 — `LIFEPLAN_SESSION_SECRET` (DB·API 없음 → 아님)
+### 5-1-1. 심사위원 동선 — 공개 예시 경로 `/demo` (2026-11-09 추가)
 
-인수인계 이전 버전은 "DB·API·환경변수 없음(정적 사이트)" 였다. 지금은 환경변수가 하나 생겼다.
+그 전에는 랜딩의 「예시 고객 살펴보기」가 `/clients/LP-2026-0004` 로 가서 **로그인 화면이
+먼저 나왔다.** 지금은 `/demo` 로 가고 계정 없이 6단계를 전부 볼 수 있다.
 
-- `LIFEPLAN_SESSION_SECRET` — 세션 쿠키 서명 키. **Vercel Production·Preview 에 반드시 등록해야 한다.**
-- 없으면 `lib/auth.ts` 가 프로세스별 `randomBytes(32)` 를 쓴다. Vercel 은 람다 인스턴스가 여러 개라 A 에서 발급한 쿠키가 B 에서 검증 실패 → **심사 중 임의 로그아웃**이 발생한다. 2026-11-09 기준 미설정.
+- 구현: `app/demo/page.tsx` → `components/portal/DemoWorkspace.tsx` → 기존 `PersonaPreview`.
+  `/clients/*` **밖**에 있어 로그인 게이트를 타지 않고, 세션을 읽지 않으므로
+  `LIFEPLAN_SESSION_SECRET` 상태와도 무관하게 열린다.
+- 고객 레코드를 `sampleClient()` 로 만들어 `useState` 로만 들고 있다.
+  `lib/client-store.ts`(=`localStorage`)를 **읽지도 쓰지도 않는다** → 플래너가 저장해 둔 자료와 섞이지 않는다.
+- 되는 것: 1~6단계 이동, 가정값 슬라이더, 노후 패널, 재무목표 표시, 체크리스트 토글, 6단계 인쇄.
+- 되지 않는 것: 저장(새로고침 시 초기값), 고객 목록·등록·수정, 시세 조회.
+- 표시: 상단바 「예시 고객 · 읽기 전용 데모」 배지 + 본문 머리의 저장되지 않는다는 안내
+  (`lib/demo.ts`). 2단계의 「전체 재무정보 수정」 버튼 등 로그인이 필요한 링크는 숨긴다.
+- 심사 중 확인: `/` → 「예시 고객 살펴보기」 → 1~6단계. `/clients` 는 여전히 `/login` 으로 간다.
 
-## 6. 원본 파일 위치 (새 노트북에 없음)
-- 현금흐름표 엑셀 v4: 페르소나를 만든 Claude 대화(2026-10-28)에서 다시 받기
-- 페르소나 정리 PDF: Claude Docs 문서 「페르소나 정리 — 가명 고객 김OO 부부」에서 PDF 내보내기
-- 대회 양식 docx, 부록 초안 docx·pdf: 웹 구현 Claude 대화의 파일 카드에서 받기
-- 셋업 폴더: `%USERPROFILE%\Downloads\AFPK-셋업\자료\` (저장소 밖, 커밋 금지)
-- 수치는 모두 저장소 lib/data, docs/VERIFICATION.md 에도 있음
+### 5-2. 환경변수 (DB 는 없다. 환경변수는 있다)
+
+인수인계 이전 버전은 "DB·API·환경변수 없음(정적 사이트)" 였다. 지금은 셋이다. 모두
+**서버에서만** 읽고 브라우저·`localStorage`·로그·커밋에 넣지 않는다. 값은 `.env.example`
+에 적지 않는다 — 변수명과 발급 안내만 둔다.
+
+| 이름 | 용도 | 없거나 잘못되면 |
+|---|---|---|
+| `LIFEPLAN_SESSION_SECRET` | 세션 쿠키 HMAC 서명 키 | 운영은 **로그인 차단**, 개발은 임시 키 + 경고 |
+| `MOLIT_REAL_ESTATE_API_KEY` | 아파트 매매 실거래가 조회 | 운영은 조회 설정 안내(503), 개발은 「데모 데이터」 fixture |
+| `VEHICLE_MARKET_PROVIDER` | 자동차 시세 provider 선택 | `manual` 로 동작 (현재 등록된 provider 는 이것뿐) |
+
+**`LIFEPLAN_SESSION_SECRET` 정책 (2026-11-09 변경).** 없거나 빈 문자열이거나 **32자 미만**이면
+
+- 개발 모드(`npm run dev`): 프로세스별 임시 임의 키를 쓰고 콘솔에 경고 1회.
+  로컬 미리보기는 계속 되지만 서버를 재시작하면 로그인이 풀린다.
+- 운영(production): **로그인을 막고** 로그인 화면에 「서버 설정 필요」와 생성 방법을 안내한다.
+  추측 가능한 키로 세션을 발급하는 것보다 로그인을 막는 쪽이 안전하고, 인스턴스마다 다른
+  임의 키 때문에 **심사 중 임의 로그아웃**이 나는 상황을 애매하게 넘기지 않는다.
+  공개 예시 경로 `/demo` 는 세션을 쓰지 않으므로 이 상태에서도 열린다.
+- 판정은 순수 함수 `checkSessionSecret`·`resolveSecret`·`sessionSetupError` 가 하고
+  `lib/__tests__/auth-secret.test.ts` 가 고정한다.
+
+만드는 방법: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+→ Vercel *Settings → Environment Variables* 의 Production·Preview 양쪽에 등록.
+**2026-11-09 기준 미설정이므로 이 변경 이후 운영에서 로그인이 막힌다. 등록이 최우선이다.**
+
+## 6. 원본 자료 위치
+
+**`C:\dev\afpk 찐막\자료\` (엑셀 v4 포함, 커밋 금지)** — 저장소(`C:\dev\afpk 찐막\AFPK-Project\`)
+바로 옆 폴더다. `.gitignore` 가 `*.xlsx`·`*.docx`·`*.pdf` 를 막아 두었지만, 저장소 안으로
+복사하지 않는 것이 원칙이다.
+
+- 현금흐름표 엑셀 v4 `AFPK_페르소나_현금흐름표_v4.xlsx` — **모든 수치의 원본**
+- 페르소나 정리 PDF, 대회 양식 docx, 부록 초안 docx·pdf
+- 폴더가 없는 노트북에서는: 엑셀 v4 는 페르소나를 만든 Claude 대화(2026-10-28)에서,
+  페르소나 정리 PDF 는 Claude Docs 문서 「페르소나 정리 — 가명 고객 김OO 부부」에서 내보내기.
+  없으면 `lib/data` 와 `docs/VERIFICATION.md` 를 기준으로 작업한다 — 필요한 값은 전부
+  옮겨져 있고 각 값에 원본 셀 주소가 주석으로 남아 있다.
 
 ## 7. 남은 일 (우선순위 순)
-1. **Vercel 환경변수 `LIFEPLAN_SESSION_SECRET` 등록** — 미설정 시 심사 중 로그아웃. 가장 짧고 효과가 크다
+1. **Vercel 환경변수 `LIFEPLAN_SESSION_SECRET` 등록** — 미설정이면 이제 운영에서 **로그인이
+   막힌다**(의도된 동작). 공개 예시 경로 `/demo` 는 열리므로 심사 동선 자체는 끊기지 않지만,
+   고객 등록·수정을 보여주려면 반드시 등록해야 한다. 가장 짧고 효과가 크다
 2. **본문 작성(7~14매)** — 6단계 순서, 위 3장 수치·표 활용, 출처 각주, 개인정보 금지
 3. 부록 빨간 【】 6곳 기재: 요금제, Claude Code 버전, KOSIS 수집 AI 제품명, 예비부부로 바꾼 이유, 노후 설계 채택 내용, 직접 엑셀로 재계산한 수치
-4. 심사위원용 공개 예시 경로(로그인 없이 읽기 전용) — 별도 브랜치
-5. `docs/VERIFICATION.md`·`SPEC.md`·`PR_BODY.md` 에 포털·인증·목표 기능 기록 추가 (부록 원천이므로 필수)
-6. 고객 확인 필요 12항목은 본문에서 "가정"으로 명시(결혼 전 거주·생활비, 퇴직연금 DB/DC, 국민연금 예상액, 차량 할부, 보험 상세, 혼인신고 시점 등)
-7. (선택) 엑셀 v5: HUG·아동수당 반영, 판정 문구 교체
-8. 제출 전: 본문·부록을 Word에서 열어 쪽수 확인 후 PDF 저장
+4. 고객 확인 필요 12항목은 본문에서 "가정"으로 명시(결혼 전 거주·생활비, 퇴직연금 DB/DC, 국민연금 예상액, 차량 할부, 보험 상세, 혼인신고 시점 등)
+5. 주택 실거래가 API 응답 필드명 1차 출처 대조 — 인증키 발급 후 실제 응답 한 건으로 확인
+   (`docs/VERIFICATION.md` 10.3). 대조 전에는 부록에 이 API 결과를 쓰지 않는다
+6. (선택) 엑셀 v5: HUG·아동수당 반영, 판정 문구 교체
+7. 제출 전: 본문·부록을 Word에서 열어 쪽수 확인 후 PDF 저장
+
+### 끝난 일
+- 심사위원용 공개 예시 경로 `/demo` (5-1-1) — 2026-11-09
+- `LIFEPLAN_SESSION_SECRET` 길이 검증과 운영 차단 (5-2) — 2026-11-09
+- `docs/SPEC.md`·`VERIFICATION.md` 에 포털·인증·공개 예시 경로 기록 — 2026-11-09
