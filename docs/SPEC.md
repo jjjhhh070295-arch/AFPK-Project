@@ -1,7 +1,7 @@
 # 라이프플랜 AI — 구현 명세 (AFPK 영 플래너 챌린지 2026)
 
-> 이 문서는 Claude Code가 C:\dev\AFPK-Project 저장소에서 따라야 할 작업 지시서다.
-> 원본 자료(수정·커밋 금지): C:\dev\AFPK 프로젝트\
+> 이 문서는 Claude Code가 이 저장소에서 따라야 할 작업 지시서다.
+> 원본 자료(수정·커밋 금지): `C:\dev\afpk 찐막\자료\` (엑셀 v4 포함, 커밋 금지)
 > - AFPK_페르소나_현금흐름표_v4.xlsx  ← **모든 수치의 원본(single source of truth)**
 > - AFPK 페르소나 정리 — 가명 고객 김OO 부부.pdf  ← 요약·표현 원칙
 > - IFPK_AFPK 영플래너 챌린지 2026_참가작 양식(본문+부록)_최종.docx  ← 대회 구조
@@ -9,13 +9,65 @@
 ## 0. 작업 규칙
 - 브랜치 `feature/lifeplan-build`에서 작업. main 직접 수정·push 금지.
 - 기존 디자인(Tailwind 토큰, preview.module.css 스타일, 6개 화면 구성)은 유지. 새 UI도 같은 톤.
-- 백엔드·DB·외부 API 없음. 전부 클라이언트 계산. Vercel 정적/SSR 배포 가능해야 함.
+- 재무 계산은 전부 클라이언트(순수 함수)에서 한다. DB 는 없다.
+  서버가 하는 일은 **두 가지뿐**이다: ① 세션 쿠키 발급·검증(`lib/auth.ts`), ② 외부 시세 조회 프록시(`app/api/market/*`).
+  둘 다 인증키·서명 키를 **서버에서만** 읽는다. 새 DB·외부 API·환경변수를 추가하려면 먼저 사용자에게 묻는다.
 - 원본 xlsx/pdf/docx는 저장소에 넣지 않는다. 필요한 값은 코드(시드 데이터)로 옮긴다.
 - 실명·주민번호·계좌번호 등 개인정보 금지. 고객은 "김OO 부부", 코드 LP-2026-0004.
 - 각 Phase가 끝나면 `npm run lint && npm run typecheck && npm run build` 통과 후 커밋.
   커밋 메시지는 `feat(phaseN): ...` 형식.
 - 패키지 추가는 최소화: 차트 `recharts`, 테스트 `vitest`만 허용.
 - 판단이 필요한 불일치·모호점은 임의로 고치지 말고 `docs/VERIFICATION.md`에 기록하고 계속 진행.
+
+## 0-1. 경로 구조 — 포털 · 인증 · 공개 예시 경로
+
+첫 화면은 6단계 화면이 아니다. 6단계 화면은 고객 상세 경로 아래에 있고, 심사위원용 공개
+예시 경로가 따로 있다.
+
+| 경로 | 내용 | 로그인 | 저장 |
+|---|---|---|---|
+| `/` | 공개 랜딩 ("LIFE, PLANNED TOGETHER") | 불필요 | — |
+| `/demo` | **공개 예시 경로** — 예시 고객 `LP-2026-0004` 의 6단계 화면, 읽기 전용 | **불필요** | **하지 않음** (메모리만) |
+| `/login` | 로그인. 데모 계정 `1234` / `1234` 를 화면에 표시 | 불필요 | — |
+| `/clients` | 고객 목록·검색 | 필요 | `localStorage` |
+| `/clients/new` | 신규 고객 등록 | 필요 | `localStorage` |
+| `/clients/[clientId]` | 해당 고객의 6단계 화면 | 필요 | `localStorage` |
+| `/clients/[clientId]/edit` | 고객 프로필·재무정보 수정 | 필요 | `localStorage` |
+| `GET /api/market/housing` | 아파트 매매 실거래가 조회 프록시 | **필요** (없으면 401) | — |
+| `GET /api/market/vehicle` | 자동차 시세 조회 프록시 | **필요** (없으면 401) | — |
+
+### 인증 — `lib/auth.ts`
+
+- HMAC-SHA256 서명 쿠키 `lifeplan_session` (httpOnly, `sameSite=lax`, 8시간).
+  운영에서는 `secure` 가 붙는다. 브라우저 저장 기반 가짜 로그인이 아니다.
+- 게이트는 `app/clients/layout.tsx` 의 서버 redirect 하나다. `/clients/*` 전체가
+  로그아웃 상태에서 `/login` 으로 간다. 시세 조회 API 는 각 Route Handler 가
+  `getSession()` 으로 직접 막는다 — 공개 프록시가 되어 인증키 할당량이 소모되지 않게.
+- 서명 키는 `LIFEPLAN_SESSION_SECRET`. 없거나 빈 문자열이거나 **32자 미만**이면
+  - 개발 모드: 프로세스별 임시 임의 키 + 콘솔 경고 1회 (로컬 미리보기는 계속 된다)
+  - 운영(production): **로그인을 막고** 「서버 설정 필요」를 안내한다. 추측 가능한 키로 세션을
+    발급하는 것보다 로그인을 막는 쪽이 안전하다. 공개 예시 경로는 영향받지 않는다.
+  - 판정은 `checkSessionSecret`·`resolveSecret`·`sessionSetupError` 세 순수 함수가 하고
+    `lib/__tests__/auth-secret.test.ts` 가 고정한다.
+- 고객 자료는 서버에 저장되지 않는다(`lib/client-store.ts` → `localStorage`). 따라서 이 로그인은
+  데이터 보호가 아니라 **동선 게이트**다. 보고서에서 "데이터 보호"로 쓰지 않는다.
+
+### 공개 예시 경로 — `/demo`
+
+심사위원이 계정 없이 6단계를 전부 볼 수 있어야 한다.
+
+- `app/demo/page.tsx` → `components/portal/DemoWorkspace.tsx`. `/clients/*` **밖**에 있으므로
+  로그인 게이트를 타지 않고, 세션을 읽지 않으므로 `LIFEPLAN_SESSION_SECRET` 상태와도 무관하다.
+- 고객 레코드는 `lib/plan.ts` 의 `sampleClient()` 를 `useState` 로만 들고 있다.
+  `lib/client-store.ts`(=`localStorage`)를 **읽지도 쓰지도 않는다** → 플래너가 저장해 둔 자료와 섞이지 않는다.
+- `?step=` 은 **서버에서** 읽어 초기 화면을 정한다(`lib/steps.ts` 의 `stepFromParam`). 클라이언트에서
+  읽으면 이 경로가 정적으로 굳어 첫 응답 HTML 에 6단계 내용이 담기지 않는다.
+- 되는 것: 1~6단계 이동(사이드바·stepper·`?step=0~5`), 가정값 슬라이더, 노후 패널,
+  재무목표 표시, 자료 확인·실행 체크리스트 토글, 6단계 인쇄.
+- 되지 않는 것: 저장(새로고침하면 초기값으로 돌아온다), 고객 목록·등록·수정, 시세 조회.
+- 표시: 상단바에 「예시 고객 · 읽기 전용 데모」 배지, 본문 머리에 저장되지 않는다는 안내
+  (`lib/demo.ts` 의 `DEMO_BADGE`·`DEMO_NOTE`). 읽기 전용 여부는 `PlanContext` 의 `readOnly` 로
+  화면에 전달되고, 로그인이 필요한 경로로 가는 링크를 숨긴다.
 
 ## 1. 대회 구조 ↔ 화면 매핑
 본문은 「재무설계 6단계」를 하나의 사례로 이어서 보여줘야 하고, 모든 판단에 표·계산식·출처가 있어야 한다.
@@ -142,3 +194,4 @@ React Context로 상태 공유, "엑셀 v4 기본값으로 되돌리기" 버튼.
 - [ ] 대출 고지 문구
 - [ ] 인쇄 시 A4 리포트
 - [ ] `docs/AUDIT.md`, `docs/VERIFICATION.md`, README 갱신
+- [ ] 로그아웃 상태에서 `/` → `/demo` → 1~6단계가 열리고, `/clients` 는 `/login` 으로 간다
