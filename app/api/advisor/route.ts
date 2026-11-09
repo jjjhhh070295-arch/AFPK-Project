@@ -28,6 +28,7 @@ import {
   요청만들기,
   요청헤더,
   응답파싱,
+  오늘키,
   제한검사,
   질문길이상한,
   하루호출상한,
@@ -36,6 +37,8 @@ import {
 import { TTL캐시, 캐시수명 } from '@/lib/market/market-cache';
 import type { ClientRecord } from '@/lib/plan';
 import { normalizeClient } from '@/lib/client-migrate';
+import { makeRepo } from '@/lib/db/repo';
+import { db설정읽기 } from '@/lib/db/supabase';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,11 +106,29 @@ export async function POST(request: NextRequest) {
     return 오류(503, 설정상태.사유, { 준비중: true });
   }
 
-  // 사용자별 하루 호출 제한
-  const 제한키 = `${session.username}`;
-  const 판정 = 제한검사(사용량캐시.get(제한키));
-  if (!판정.허용) return 오류(429, 판정.사유);
-  사용량캐시.set(제한키, 판정.다음);
+  // 사용자별 하루 호출 제한.
+  // DB 가 있으면 advisor_usage 로 센다 — 람다가 여러 개여도 제한이 느슨해지지 않는다.
+  // 없으면 서버 메모리로 센다.
+  const db = db설정읽기();
+  let 남은횟수: number;
+  if (db.사용가능 && session.userId) {
+    let 누적: number;
+    try {
+      누적 = await makeRepo(db.설정).호출수올리기(session.userId, 오늘키());
+    } catch {
+      return 오류(502, '호출 횟수를 확인하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.');
+    }
+    if (누적 > 하루호출상한) {
+      return 오류(429, `오늘 직접 질문하기를 ${하루호출상한}회 모두 쓰셨습니다. 내일 다시 물어봐 주세요. 미리 준비된 질문은 계속 쓸 수 있어요.`);
+    }
+    남은횟수 = Math.max(0, 하루호출상한 - 누적);
+  } else {
+    const 제한키 = `${session.username}`;
+    const 판정 = 제한검사(사용량캐시.get(제한키));
+    if (!판정.허용) return 오류(429, 판정.사유);
+    사용량캐시.set(제한키, 판정.다음);
+    남은횟수 = Math.max(0, 하루호출상한 - 판정.다음.횟수);
+  }
 
   const 컨텍스트 = 컨텍스트만들기(client);
 
@@ -159,7 +180,7 @@ export async function POST(request: NextRequest) {
     검증됨: true,
     본문: 파싱.본문,
     검사한수: 검증.검사한수,
-    남은횟수: Math.max(0, 하루호출상한 - 판정.다음.횟수),
+    남은횟수,
     고지: 'AI 답변은 참고용이며 계산 엔진 수치를 기준으로 합니다.',
   });
 }

@@ -7,7 +7,7 @@
 > | 1. 토지거래허가구역 표시 | **완료** | `feature/land-permit-zone` |
 > | 2. AI 상담 고객별 수정 | **완료** | `feature/advisor-per-client` |
 > | 3. Gemini 자유 질문 | **완료** (키는 사용자 작업) | `feature/advisor-gemini` |
-> | 4. Supabase DB | 대기 | `feature/database` |
+> | 4. Supabase DB | **완료** (마이그레이션·시드 적용은 사용자 작업) | `feature/database` |
 >
 > 김OO 부부 기준값은 `lib/__tests__/baseline.test.ts` 가 원 단위로 고정한다 —
 > 단계마다 표를 따로 만들지 않고 이 테스트가 회귀를 잡는다.
