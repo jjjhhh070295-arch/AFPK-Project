@@ -1,0 +1,165 @@
+/**
+ * 「직접 질문하기」 — Gemini 호출 Route Handler.
+ *
+ * Gemini 는 **이 파일에서만** 부른다. 인증키는 환경변수로만 읽고 응답 본문·로그·
+ * 클라이언트에 내보내지 않는다.
+ *
+ * 흐름
+ *   1. 로그인 확인 (401)
+ *   2. 질문 길이·금지 주제 확인 (400)
+ *   3. 사용자별 하루 호출 제한 (429)
+ *   4. 키가 없으면 「준비 중」 (503) — 규칙 기반 답변은 화면에서 그대로 쓴다
+ *   5. 고객 계산 결과를 JSON 컨텍스트로 만들어 호출 (개인정보 제외)
+ *   6. **답변의 모든 금액·비율·연도를 컨텍스트와 대조.** 하나라도 없으면 폐기
+ *
+ * `/demo` 는 이 경로를 부르지 않는다 — 화면에서 입력칸 자체를 숨긴다.
+ */
+
+import type { NextRequest } from 'next/server';
+
+import { getSession } from '@/lib/auth';
+import { 답변검증, 검증실패안내, 허용집합만들기 } from '@/lib/advisor-verify';
+import { 컨텍스트만들기 } from '@/lib/advisor-context';
+import { ruleBasedAdvisor, type AdvisorContext, type 주거선택 } from '@/lib/advisor';
+import {
+  GEMINI_ENDPOINT,
+  gemini설정읽기,
+  금지주제검사,
+  요청만들기,
+  요청헤더,
+  응답파싱,
+  제한검사,
+  질문길이상한,
+  하루호출상한,
+  type 사용량,
+} from '@/lib/gemini';
+import { TTL캐시, 캐시수명 } from '@/lib/market/market-cache';
+import type { ClientRecord } from '@/lib/plan';
+import { normalizeClient } from '@/lib/client-migrate';
+
+export const dynamic = 'force-dynamic';
+
+const 요청시간제한 = 20_000;
+
+/**
+ * 사용자별 하루 호출 수. 서버 메모리에 둔다 —
+ * 4단계에서 DB `advisor_usage` 로 옮길 수 있다(지시서 4-1).
+ */
+const 사용량캐시 = new TTL캐시<사용량>(캐시수명.폴백);
+
+function 오류(상태: number, 메시지: string, 추가?: Record<string, unknown>) {
+  return Response.json({ 오류: 메시지, ...(추가 ?? {}) }, { status: 상태 });
+}
+
+/** 규칙 기반 답변 가운데 질문과 가장 가까운 것 — 검증 실패 시 대체로 쓴다. */
+function 가까운규칙답변(질문: string, ctx: AdvisorContext) {
+  const 질문들 = ruleBasedAdvisor.질문목록(ctx);
+  const 토큰 = 질문.replace(/\s+/g, '');
+  let 최고 = { 점수: 0, id: 질문들[0]?.id ?? '' };
+  for (const q of 질문들) {
+    // 글자 겹침으로 고른다 — 외부 호출 없이 결정적으로 뽑는다.
+    const 글자 = new Set(q.질문.replace(/\s+/g, '').split(''));
+    let 점수 = 0;
+    for (const ch of new Set(토큰.split(''))) if (글자.has(ch)) 점수 += 1;
+    if (점수 > 최고.점수) 최고 = { 점수, id: q.id };
+  }
+  const 답 = 최고.id ? ruleBasedAdvisor.답하기(최고.id, ctx) : null;
+  return 답 ? { id: 최고.id, 질문: 질문들.find(q => q.id === 최고.id)?.질문 ?? '', 답 } : null;
+}
+
+export async function POST(request: NextRequest) {
+  const session = await getSession();
+  if (!session) return 오류(401, '로그인이 필요합니다. 다시 로그인한 뒤 질문해 주세요.');
+
+  let payload: { 질문?: unknown; client?: unknown };
+  try {
+    payload = await request.json();
+  } catch {
+    return 오류(400, '요청을 읽을 수 없습니다.');
+  }
+
+  const 질문 = typeof payload.질문 === 'string' ? payload.질문.trim() : '';
+  if (질문 === '') return 오류(400, '질문을 입력해 주세요.');
+  if (질문.length > 질문길이상한) {
+    return 오류(400, `질문이 너무 깁니다. ${질문길이상한}자 이내로 줄여 주세요. (현재 ${질문.length}자)`);
+  }
+
+  const 금지 = 금지주제검사(질문);
+  if (금지) return 오류(400, 금지);
+
+  // 고객 레코드는 브라우저가 보낸다 (고객 자료가 아직 localStorage 에 있다).
+  // 그대로 믿지 않고 검증한다 — 4단계에서 DB 로 옮기면 서버에서 직접 읽는다.
+  const client: ClientRecord | null = normalizeClient(payload.client);
+  if (!client) return 오류(400, '고객 자료를 읽을 수 없습니다. 화면을 새로고침한 뒤 다시 시도해 주세요.');
+
+  const ctx: AdvisorContext = {
+    input: client.input,
+    goals: client.goals,
+    selected: client.settings.selected as 주거선택,
+  };
+
+  const 설정상태 = gemini설정읽기();
+  if (!설정상태.사용가능) {
+    return 오류(503, 설정상태.사유, { 준비중: true });
+  }
+
+  // 사용자별 하루 호출 제한
+  const 제한키 = `${session.username}`;
+  const 판정 = 제한검사(사용량캐시.get(제한키));
+  if (!판정.허용) return 오류(429, 판정.사유);
+  사용량캐시.set(제한키, 판정.다음);
+
+  const 컨텍스트 = 컨텍스트만들기(client);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 요청시간제한);
+  let 응답본문: unknown;
+  try {
+    const res = await fetch(GEMINI_ENDPOINT, {
+      method: 'POST',
+      signal: controller.signal,
+      cache: 'no-store',
+      headers: 요청헤더(설정상태.설정),
+      body: JSON.stringify(요청만들기(설정상태.설정, 질문, 컨텍스트)),
+    });
+    const text = await res.text();
+    try {
+      응답본문 = JSON.parse(text);
+    } catch {
+      return 오류(502, 'AI 응답을 읽을 수 없습니다. 잠시 뒤에 다시 시도해 주세요.');
+    }
+  } catch (e) {
+    if (e instanceof Error && e.name === 'AbortError') {
+      return 오류(504, 'AI 응답이 늦어 기다리지 않았습니다. 질문을 짧게 줄이고 다시 시도해 주세요.');
+    }
+    // 인증키가 섞이지 않도록 원본 오류 메시지는 내보내지 않는다.
+    return 오류(502, 'AI 서비스에 연결하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const 파싱 = 응답파싱(응답본문);
+  if (!파싱.ok) return 오류(502, 파싱.사유);
+
+  // --- 숫자 검증: 컨텍스트에 없는 수치가 하나라도 있으면 폐기한다 ---
+  const 검증 = 답변검증(파싱.본문, 허용집합만들기(컨텍스트));
+  if (!검증.ok) {
+    const 대체 = 가까운규칙답변(질문, ctx);
+    return Response.json({
+      검증됨: false,
+      안내: 검증실패안내,
+      사유: 검증.사유,
+      어긋난값: 검증.어긋난값,
+      대체답변: 대체,
+      고지: 'AI 답변은 참고용이며 계산 엔진 수치를 기준으로 합니다.',
+    });
+  }
+
+  return Response.json({
+    검증됨: true,
+    본문: 파싱.본문,
+    검사한수: 검증.검사한수,
+    남은횟수: Math.max(0, 하루호출상한 - 판정.다음.횟수),
+    고지: 'AI 답변은 참고용이며 계산 엔진 수치를 기준으로 합니다.',
+  });
+}

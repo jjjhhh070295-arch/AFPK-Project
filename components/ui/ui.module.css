@@ -649,3 +649,41 @@
   text-decoration: line-through;
 }
 .hiddenQuestions span { color: #8795a8; }
+
+/* --- 직접 질문하기 (feature/advisor-gemini) --- */
+.askBox {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #e3e9f2;
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+.askLabel { display: block; font-size: 12px; font-weight: 700; color: #16202f; }
+.askLabel em { display: block; margin-top: 4px; font-style: normal; font-weight: 500; font-size: 10.5px; color: #8795a8; }
+.askRow { display: flex; gap: 8px; margin-top: 10px; align-items: flex-start; }
+.askRow textarea {
+  flex: 1; padding: 9px 11px; border: 1px solid #dde4ef; border-radius: 8px;
+  font: inherit; font-size: 11.5px; line-height: 1.7; resize: vertical; background: #fff; color: #16202f;
+}
+.askRow textarea:focus { outline: 2px solid #2b55b8; outline-offset: 1px; }
+.askSend {
+  padding: 9px 14px; border: 0; border-radius: 8px; background: #2b55b8; color: #fff;
+  font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.askSend:disabled { background: #c3ccda; cursor: default; }
+.askHint { margin: 8px 0 0; font-size: 10px; color: #97a3b4; line-height: 1.7; }
+.askError, .askPending {
+  margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; font-size: 11.5px; line-height: 1.75; font-weight: 600;
+}
+.askError { background: #fdeaea; color: #a32b2b; }
+.askPending { background: #eef1f6; color: #4a5a70; }
+.askAnswer {
+  margin: 12px 0 0; padding: 13px 14px; border: 1px solid #dde7fa; border-radius: 8px; background: #f7faff;
+}
+.askAnswer > b { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #16202f; }
+.askAnswer > p { margin: 8px 0 0; font-size: 11.5px; line-height: 1.85; color: #2d3a4d; }
+.askAnswer > small { display: block; margin-top: 10px; font-size: 10px; color: #8795a8; line-height: 1.7; }
+.askVerified { padding: 2px 6px; border-radius: 4px; background: #e6f6ec; color: #1d6b3a; font-size: 9.5px; font-weight: 700; }
+.askRejected { padding: 2px 6px; border-radius: 4px; background: #fdeaea; color: #a32b2b; font-size: 9.5px; font-weight: 700; }
+.askFallback { margin-top: 11px; padding-top: 11px; border-top: 1px dashed #dde7fa; }
+.askFallback > b { display: block; font-size: 11.5px; color: #16202f; }
