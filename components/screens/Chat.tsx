@@ -2,7 +2,7 @@
 import { useState } from "react";
 
 import { 상담범위 } from "../../lib/data/checklist";
-import { ruleBasedAdvisor } from "../../lib/advisor";
+import { ruleBasedAdvisor, type AdvisorContext } from "../../lib/advisor";
 import { formatKRW } from "../../lib/format";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
@@ -14,12 +14,17 @@ import { SourceList } from "../ui/Disclaimer";
 
 /** 1단계 — 고객과의 관계 정립 */
 export default function Chat() {
-  const { input, equity, client } = usePlan();
-  const 질문들 = ruleBasedAdvisor.질문목록();
-  const [열린질문, set열린질문] = useState<string>(질문들[0]?.id ?? "");
+  const { input, equity, client, selected } = usePlan();
+  // 고객의 목표와 고른 주거안까지 넘긴다 — 답변이 고객별로 갈린다.
+  const ctx: AdvisorContext = { input, goals: client.goals, selected };
+  const 질문들 = ruleBasedAdvisor.질문목록(ctx);
+  const 숨긴질문 = ruleBasedAdvisor.숨긴질문(ctx);
+  const [열린질문, set열린질문] = useState<string>("");
+  // 고객이 바뀌면 열려 있던 질문이 목록에서 사라질 수 있다.
+  const 현재질문: string = 질문들.some((q) => q.id === 열린질문) ? 열린질문 : (질문들[0]?.id ?? "");
 
-  const 답 = ruleBasedAdvisor.답하기(열린질문, input);
-  const 인용출처 = Array.from(new Set(질문들.flatMap((q) => q.answer(input).출처)));
+  const 답 = ruleBasedAdvisor.답하기(현재질문, ctx);
+  const 인용출처 = Array.from(new Set(질문들.flatMap((q) => q.answer(ctx).출처)));
 
   return (
     <>
@@ -87,25 +92,35 @@ export default function Chat() {
               key={q.id}
               type="button"
               onClick={() => set열린질문(q.id)}
-              className={q.id === 열린질문 ? u.on : ""}
+              className={q.id === 현재질문 ? u.on : ""}
               style={{
                 fontSize: 12,
                 fontWeight: 600,
                 padding: "8px 13px",
                 borderRadius: 8,
                 border: "1px solid #e3e9f2",
-                background: q.id === 열린질문 ? "#edf3ff" : "#fff",
-                color: q.id === 열린질문 ? "#285bd3" : "#606e81",
+                background: q.id === 현재질문 ? "#edf3ff" : "#fff",
+                color: q.id === 현재질문 ? "#285bd3" : "#606e81",
               }}
             >
               {q.질문}
             </button>
           ))}
+          {숨긴질문.length > 0 && (
+            <ul className={u.hiddenQuestions}>
+              {숨긴질문.map((q) => (
+                <li key={q.질문}>
+                  <b>{q.질문}</b>
+                  <span>{q.이유}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {답 && (
           <>
-            <div className={s.userMessage}>{질문들.find((q) => q.id === 열린질문)?.질문}</div>
+            <div className={s.userMessage}>{질문들.find((q) => q.id === 현재질문)?.질문}</div>
             <div className={s.aiMessage}>
               <span className={s.aiLabel}>
                 <Icon kind={6} /> 라이프플랜 AI

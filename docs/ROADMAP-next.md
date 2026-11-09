@@ -5,7 +5,7 @@
 > | 단계 | 상태 | 브랜치 / PR |
 > |---|---|---|
 > | 1. 토지거래허가구역 표시 | **완료** | `feature/land-permit-zone` |
-> | 2. AI 상담 고객별 수정 | 대기 | `feature/advisor-per-client` |
+> | 2. AI 상담 고객별 수정 | **완료** | `feature/advisor-per-client` |
 > | 3. Gemini 자유 질문 | 대기 | `feature/advisor-gemini` |
 > | 4. Supabase DB | 대기 | `feature/database` |
 >

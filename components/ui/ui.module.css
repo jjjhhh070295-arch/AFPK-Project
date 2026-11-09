@@ -628,3 +628,24 @@
   color: #2b55b8;
   font-weight: 600;
 }
+
+/* --- 고객에게 해당 없는 상담 질문 (feature/advisor-per-client) --- */
+.hiddenQuestions {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px dashed #e3e9f2;
+  padding-top: 10px;
+}
+.hiddenQuestions li {
+  margin-bottom: 7px;
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+.hiddenQuestions b {
+  display: block;
+  color: #97a3b4;
+  font-weight: 600;
+  text-decoration: line-through;
+}
+.hiddenQuestions span { color: #8795a8; }
