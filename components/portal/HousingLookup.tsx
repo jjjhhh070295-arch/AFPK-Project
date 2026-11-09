@@ -152,13 +152,13 @@ export default function HousingLookup({ goal, onApply }: Props) {
               <b>
                 조건에 맞는 거래 {상태.결과.일치.length}건
                 {상태.결과.데모 && <span className={g.demo}>데모 데이터</span>}
-                <span className={g.verify}>확인 필요</span>
               </b>
               <small>
                 {상태.결과.일치집계?.기간 ?? '—'} · 조회 {new Date(상태.결과.조회시각).toLocaleString('ko-KR')}
                 {상태.캐시 && ' · 캐시된 결과'}
                 <br />출처: {상태.출처} (<a href={상태.안내} target="_blank" rel="noreferrer noopener">API 안내</a>)
-                {상태.결과.해제제외 > 0 && <><br />해제 신고된 거래 {상태.결과.해제제외}건은 집계에서 제외했습니다.</>}
+                {상태.결과.해제제외 > 0 && <><br />조건에 맞는 거래 중 해제 신고된 {상태.결과.해제제외}건은 집계에서 제외했습니다.</>}
+                {상태.결과.해제제외전체 > 상태.결과.해제제외 && <><br />같은 지역 전체로는 해제 신고 {상태.결과.해제제외전체}건이 있었습니다 (참고).</>}
                 {상태.결과.잘림 && <><br />거래가 많아 일부만 집계했습니다. 조회 기간을 줄이면 더 정확합니다.</>}
               </small>
             </div>

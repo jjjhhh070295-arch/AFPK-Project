@@ -231,15 +231,6 @@
   font-weight: 700;
 }
 
-.verify {
-  padding: 3px 7px;
-  border-radius: 5px;
-  background: #eef3fd;
-  color: #2b55b8;
-  font-size: 10px;
-  font-weight: 700;
-}
-
 .stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
