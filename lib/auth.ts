@@ -10,6 +10,13 @@
  *   세션을 발급하는 것보다 로그인을 막는 쪽이 안전하다.
  *
  * 공개 예시 경로(`/demo`)는 세션을 쓰지 않으므로 이 상태와 무관하게 열린다.
+ *
+ * ---------------------------------------------------------------------------
+ * 계정 확인 — DB 가 있으면 DB, 없으면 데모 계정
+ * ---------------------------------------------------------------------------
+ * `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY` 가 있으면 `users` 테이블을 조회해
+ * scrypt 해시를 비교한다. 없으면 **기존 데모 계정(1234/1234)** 방식을 그대로 쓴다.
+ * 어느 쪽이든 세션 쿠키는 같은 HMAC 서명 방식이고 Supabase Auth 는 쓰지 않는다.
  */
 
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -87,7 +94,14 @@ export function sessionSetupError(): string | null {
 
 const sign = (value: string, key: string) => createHmac('sha256', key).update(value).digest('hex');
 
-export async function getSession() {
+export type Session = {
+  name: string;
+  username: string;
+  /** DB 를 쓸 때의 `users.id`. 데모 계정(로컬 저장) 모드에서는 undefined. */
+  userId?: string;
+};
+
+export async function getSession(): Promise<Session | null> {
   // 쿠키를 먼저 읽는다 — 서명 키 상태와 무관하게 `cookies()` 를 거쳐야 이 페이지가
   // 동적 렌더로 남는다. 키를 먼저 보고 빠져나가면 빌드 시점에 정적으로 굳어
   // 런타임에 키를 넣어도 반영되지 않는다.
@@ -95,19 +109,51 @@ export async function getSession() {
   const secret = resolveSecret();
   if (!secret.usable) return null;
   if (!token) return null;
-  const [expires, signature] = token.split('.');
-  if (!expires || !signature || !/^\d+$/.test(expires) || Number(expires) < Date.now()) return null;
-  const expected = sign(expires, secret.key);
-  if (!/^[a-f0-9]{64}$/.test(signature) || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
-  return { name: '데모 플래너', username: DEMO_USERNAME };
+
+  // 쿠키 모양: `<expires>.<username>.<userId>.<signature>`
+  // 예전 모양(`<expires>.<signature>`)도 받아들인다 — 이미 로그인한 사람이
+  // 배포 직후 튕기지 않게 한다.
+  const 조각 = token.split('.');
+  if (조각.length === 2) {
+    const [expires, signature] = 조각;
+    if (!유효한만료(expires) || !서명일치(expires!, signature, secret.key)) return null;
+    return { name: '데모 플래너', username: DEMO_USERNAME };
+  }
+  if (조각.length !== 4) return null;
+  const [expires, username, userId, signature] = 조각;
+  if (!유효한만료(expires)) return null;
+  const 본문 = `${expires}.${username}.${userId}`;
+  if (!서명일치(본문, signature, secret.key)) return null;
+  const 이름 = decodeURIComponent(username ?? '');
+  return {
+    name: 이름 === DEMO_USERNAME ? '데모 플래너' : 이름,
+    username: 이름,
+    ...(userId ? { userId: decodeURIComponent(userId) } : {}),
+  };
 }
 
-/** 세션 쿠키를 발급한다. 서명 키를 쓸 수 없으면 발급하지 않고 false 를 돌려준다. */
-export async function createSession(): Promise<boolean> {
+function 유효한만료(expires: string | undefined): boolean {
+  return !!expires && /^\d+$/.test(expires) && Number(expires) >= Date.now();
+}
+
+function 서명일치(본문: string, signature: string | undefined, key: string): boolean {
+  if (!signature || !/^[a-f0-9]{64}$/.test(signature)) return false;
+  const expected = sign(본문, key);
+  return timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+}
+
+/**
+ * 세션 쿠키를 발급한다. 서명 키를 쓸 수 없으면 발급하지 않고 false 를 돌려준다.
+ *
+ * @param username 로그인한 계정 이름. 생략하면 데모 계정.
+ * @param userId DB 를 쓸 때의 `users.id`. 로컬 저장 모드에서는 생략한다.
+ */
+export async function createSession(username: string = DEMO_USERNAME, userId?: string): Promise<boolean> {
   const secret = resolveSecret();
   if (!secret.usable) return false;
   const expires = String(Date.now() + 8 * 60 * 60 * 1000);
-  (await cookies()).set(COOKIE, `${expires}.${sign(expires, secret.key)}`, {
+  const 본문 = `${expires}.${encodeURIComponent(username)}.${encodeURIComponent(userId ?? '')}`;
+  (await cookies()).set(COOKIE, `${본문}.${sign(본문, secret.key)}`, {
     httpOnly: true, sameSite: 'lax', path: '/', maxAge: 8 * 60 * 60,
     secure: process.env.NODE_ENV === 'production',
   });
