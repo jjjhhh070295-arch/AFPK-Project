@@ -21,6 +21,7 @@ import { formatKRW } from '@/lib/format';
 import type { FinancialGoal, GoalAmountSource, HousingDetails } from '@/lib/goals';
 import type { 실거래, 조회결과, 조회집계 } from '@/lib/market/housing';
 import type { 단계시도, 이상치범위, Tier, 등급 } from '@/lib/market/housing-fallback';
+import { LandPermitBadge } from '../ui/LandPermitNotice';
 import { 시군구찾기, 전체이름 } from '@/lib/market/lawd';
 import type { 보정결과 } from '@/lib/market/reb';
 import g from './goals.module.css';
@@ -257,6 +258,7 @@ function Result({ 응답, 선택, onSelect, onApply, onPickApt }: {
             <span className={g.tier}>{단계.tier} · {단계.라벨}</span>
             조건에 쓴 거래 {단계.거래.length}건
             {결과.데모 && <span className={g.demo}>데모 데이터</span>}
+            <LandPermitBadge 지역={응답.지역} 유형="매매" />
             {보정.적용 && <span className={g.verify}>시점 보정 적용</span>}
           </b>
           <small>
