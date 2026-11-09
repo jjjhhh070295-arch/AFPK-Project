@@ -397,3 +397,50 @@ describe('RESULT 코드 — 실제 응답에서 확인', () => {
     expect(시점파싱(202503)).toBe('202503');
   });
 });
+
+describe('샘플 모드 분간 — 인증키가 전달되지 않은 응답', () => {
+  it('키 없이 부르면 포털이 오류 없이 몇 행만 준다 (2026-11-09 확인한 모양)', () => {
+    // 실제로 키 없이 호출하면 row 5건, 분류 5종이 오고 RESULT 오류는 없다.
+    // 그래서 「분류가 너무 적다」를 인증키 문제로 분간해야 한다.
+    const 샘플 = {
+      SttsApiTblData: [
+        { head: [{ list_total_count: 6394 }] },
+        {
+          row: ['중부산권', '의창구', '경부1권', '전남', '전국'].map((이름, i) => ({
+            CLS_ID: 500000 + i, CLS_NM: 이름, CLS_FULLNM: 이름,
+            ITM_ID: 100001, ITM_NM: '지수', DTA_VAL: 95 + i, WRTTIME_IDTFR_ID: '202609',
+          })),
+        },
+      ],
+    };
+    const 분류들 = 분류목록파싱(샘플);
+    expect(분류들).toHaveLength(5);
+    // 송파구는 샘플에 없다 → 지역을 못 찾는다
+    expect(분류찾기(분류들, '서울', '송파구')).toBeNull();
+    // 호출한 쪽은 「분류가 20종 미만」을 보고 인증키 문제로 안내한다
+    expect(분류들.length).toBeLessThan(20);
+  });
+
+  it('잘못된 키는 ERROR-290 으로 분명히 온다', () => {
+    const r = 지수응답파싱({
+      RESULT: { CODE: 'ERROR-290', MESSAGE: '인증키가 유효하지 않습니다. 인증키가 없는 경우, 홈페이지에서 인증키를 신청하십시오.' },
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.사유).toContain('인증키가 유효하지 않습니다');
+  });
+
+  it('정상 응답은 분류가 충분히 많다', () => {
+    const 많은분류 = {
+      SttsApiTblData: [
+        { head: [{ list_total_count: 226 }] },
+        {
+          row: Array.from({ length: 30 }, (_, i) => ({
+            CLS_ID: 530000 + i, CLS_NM: `구${i}`, CLS_FULLNM: `서울>권역>구${i}`,
+            ITM_ID: 100001, ITM_NM: '지수', DTA_VAL: 100, WRTTIME_IDTFR_ID: '202609',
+          })),
+        },
+      ],
+    };
+    expect(분류목록파싱(많은분류).length).toBeGreaterThanOrEqual(20);
+  });
+});
