@@ -89,3 +89,54 @@
 3. 로컬 main / GitHub origin/main / Vercel Production 커밋 일치 표
 4. Production 확인: `/demo` 1~6단계 200, `/login` 1234/1234 로그인, 토허제 배지, 규칙 기반 답변(새 고객), Gemini 자유 질문(키 있을 때), DB 저장 후 다른 브라우저에서 유지(DB 단계 완료 시)
 5. 사용자 할 일 목록(키 발급, Vercel·Supabase 설정 등)
+
+---
+
+# 진행 기록 (Claude Code, 2026-11-09)
+
+## 단계별 결과
+
+| 단계 | 브랜치 | PR | merge 커밋 | 내용 |
+|---|---|---|---|---|
+| 1. 토지거래허가구역 | `feature/land-permit-zone` | #7 | `c3b4e54` | `lib/data/land-permit-zones.ts`(37곳, 전부 '확인 필요')·`lib/land-permit.ts`(취득/임대차 구분, 시도 전역 지정, 만료임박 90일) |
+| 2. AI 상담 고객별 수정 | `feature/advisor-per-client` | #8 | `66299ba` | `lib/advisor.ts` 재작성 — 하드코딩 문장 제거, 질문 11개가 고객 입력에서 계산된다. `docs/ADVISOR-AUDIT.md` 에 질문별 감사표 |
+| 3. Gemini 직접 질문 | `feature/advisor-gemini` | #9 | `1ff0214` | `lib/gemini.ts`(Interactions API)·`lib/advisor-verify.ts`(숫자 검증 후에만 노출)·`lib/advisor-context.ts`(이름·식별번호 없는 근거 JSON)·`app/api/advisor/route.ts` |
+| 4. Supabase DB | `feature/database` | #10 | `55e1c65` | `lib/db/*`(scrypt 비밀번호·service_role 접근·소유자 조건)·`lib/storage/*`(저장소 인터페이스 2구현)·`supabase/migrations/0001_init.sql`·`supabase/seed.sql` |
+
+건너뛴 단계는 없다.
+
+## 「설정되면 켜지는」 확인 (merge 전 조건)
+
+키·DB 환경변수가 없는 상태에서 기존 기능이 그대로 동작하는 것을 production build 로
+확인한 뒤 merge 했다.
+
+| 확인 | 키·DB 없을 때 |
+|---|---|
+| 로그인 1234/1234 | 동작 (데모 계정) |
+| `/demo` 1~6단계 | 200 |
+| 고객 저장 | `localStorage` |
+| 시세 조회 | 동작 (MOLIT 키는 등록돼 있음) |
+| `/api/clients` | 503 — DB 미설정 안내 |
+| `/api/advisor` | 503 — 「준비 중」 안내, 규칙 기반 답변은 그대로 |
+| 시점 보정(R-ONE) | 보정 생략 경고 표시 |
+
+마이그레이션·시드 SQL 은 파일로 만들어 뒀고 적용은 사용자 할 일로 넘겼다
+(`supabase/README.md`).
+
+## 김OO 부부 결과
+
+`lib/__tests__/baseline.test.ts` 가 원 단위로 고정한다. 1~4단계 모두 **동일**하다.
+자세한 값은 docs/VERIFICATION.md 18.1 표.
+
+## 커밋 일치
+
+| 위치 | 커밋 |
+|---|---|
+| 로컬 `main` | `55e1c65` |
+| GitHub `origin/main` | `55e1c65` |
+| Vercel Production | `55e1c65` (PR #10 merge 후 자동 배포) |
+
+## 남은 사용자 작업
+
+Gemini 키 발급·등록, Supabase 프로젝트 연결, 마이그레이션·시드 적용, `REB_API_KEY`
+등록. 자세한 절차는 최종 보고의 「사용자 할 일 목록」.
