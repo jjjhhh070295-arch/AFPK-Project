@@ -296,3 +296,101 @@
   .panel { padding: 16px; }
   .blockHead { flex-direction: column; align-items: flex-start; gap: 10px; }
 }
+
+/* --- 단계적 확장 검색 · 신뢰 등급 · 시점 보정 (feature/housing-fallback) --- */
+
+/** 통계표 코드를 1차 출처로 확정하지 못한 값에 붙인다 */
+.verify {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #eef3fd;
+  color: #2b55b8;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.grade {
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.gradeA { background: #e6f6ec; color: #1d6b3a; }
+.gradeB { background: #eef3fd; color: #2b55b8; }
+.gradeC { background: #fdf3e3; color: #90641b; }
+.gradeD { background: #fdeaea; color: #a32b2b; }
+
+.tier {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #f1f4f9;
+  color: #4a5a70;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid #dde4ef;
+  border-radius: 999px;
+  background: #fff;
+  color: #2d3a4d;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.chip:hover { border-color: #2b55b8; color: #2b55b8; }
+.chip small { color: #8795a8; font-weight: 500; font-size: 10px; }
+
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #2d3a4d;
+  cursor: pointer;
+}
+.checkRow input { width: 14px; height: 14px; accent-color: #2b55b8; }
+.checkRow em { font-style: normal; font-weight: 500; color: #8795a8; font-size: 10.5px; }
+
+.candidates {
+  margin: 0 0 12px;
+  padding: 12px 13px;
+  border: 1px solid #e8edf6;
+  border-radius: 8px;
+  background: #fbfcfe;
+}
+.candidates > b { display: block; font-size: 11.5px; color: #16202f; }
+
+.tiers { margin: 0 0 12px; font-size: 11.5px; }
+.tiers summary { cursor: pointer; color: #5b6a7e; font-weight: 600; }
+.tiers table { margin-top: 10px; }
+
+.adjustBox {
+  margin: 0 0 12px;
+  padding: 13px 14px;
+  border: 1px solid #dde7fa;
+  border-radius: 8px;
+  background: #f7faff;
+}
+.adjustBox > b { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #16202f; }
+.adjustBox > p { margin: 7px 0 11px; font-size: 10.5px; color: #7b8a9d; line-height: 1.8; }
+
+.adjusted { font-style: normal; color: #2b55b8; font-weight: 700; }
+
+.manual { margin-top: 4px; }
+
+.muted { color: #97a3b4; }
+
+@media (max-width: 760px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+}
