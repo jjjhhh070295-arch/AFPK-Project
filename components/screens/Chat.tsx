@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { 상담범위 } from "../../lib/data/checklist";
 import { ruleBasedAdvisor, type AdvisorContext } from "../../lib/advisor";
+import AdvisorAsk from "./AdvisorAsk";
 import { formatKRW } from "../../lib/format";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
@@ -14,7 +15,7 @@ import { SourceList } from "../ui/Disclaimer";
 
 /** 1단계 — 고객과의 관계 정립 */
 export default function Chat() {
-  const { input, equity, client, selected } = usePlan();
+  const { input, equity, client, selected, readOnly } = usePlan();
   // 고객의 목표와 고른 주거안까지 넘긴다 — 답변이 고객별로 갈린다.
   const ctx: AdvisorContext = { input, goals: client.goals, selected };
   const 질문들 = ruleBasedAdvisor.질문목록(ctx);
@@ -116,6 +117,8 @@ export default function Chat() {
               ))}
             </ul>
           )}
+          {/* 자유 질문은 로그인 사용자만 — /demo(읽기 전용)에서는 숨긴다 */}
+          {!readOnly && <AdvisorAsk />}
         </div>
 
         {답 && (
