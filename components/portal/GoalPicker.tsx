@@ -291,12 +291,36 @@ function Panel({ goal, onChange, 계획연도, 물가상승률 }: { goal: Financ
   }
 }
 
+/** 상세 패널의 DOM id — 바로가기와 스크롤이 같은 값을 쓴다. */
+const 패널id = (goalId: string) => `goal-panel-${goalId}`;
+
 export default function GoalPicker({ goals, onChange, 계획연도, 물가상승률 }: Props) {
   const 선택수 = selectedGoals(goals).length;
   const builtIn = goalCatalog.map(def => goals.find(go => go.type === def.type)).filter((go): go is FinancialGoal => !!go);
   const customs = goals.filter(go => go.type === 'custom');
 
   const set = (id: string, update: (goal: FinancialGoal) => FinancialGoal) => onChange(updateGoal(goals, id, update));
+
+  /**
+   * 목표를 체크하면 그 상세 패널로 데려간다.
+   *
+   * 전에는 카드 10개를 먼저 다 나열하고 상세 패널을 **그 아래에** 쌓았다. 신규 고객은
+   * 전부 미선택이라 패널이 하나도 없고, 하나를 체크해도 긴 카드 목록 밑에 생겨
+   * 화면 밖에 있었다. 예시 고객은 이미 몇 개 선택돼 있어 패널이 보였기 때문에
+   * 「수정은 되고 신규는 안 된다」로 보였다. (docs/ROADMAP-allocation.md 1단계)
+   */
+  const 선택토글 = (goal: FinancialGoal, 켬: boolean) => {
+    set(goal.id, go => ({ ...go, selected: 켬 }));
+    if (!켬) return;
+    // 렌더 후에 패널이 생기므로 다음 프레임에 옮긴다.
+    requestAnimationFrame(() => {
+      const el = document.getElementById(패널id(goal.id));
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.setAttribute('data-just-opened', 'true');
+      setTimeout(() => el.removeAttribute('data-just-opened'), 1600);
+    });
+  };
 
   return (
     <fieldset className={g.block}>
@@ -308,6 +332,17 @@ export default function GoalPicker({ goals, onChange, 계획연도, 물가상승
         고객이 원하는 목표를 체크하면 아래에 상세 입력이 열립니다. 최소 1개를 선택해야 저장할 수 있어요.
         선택하지 않은 목표의 상세값은 저장을 막지 않고, 계산에도 들어가지 않습니다.
       </p>
+
+      {선택수 > 0 && (
+        <div className={g.jump} role="group" aria-label="선택한 목표 상세로 이동">
+          <b>선택한 목표 상세</b>
+          {builtIn.filter(go => go.selected).map(go => (
+            <a key={go.id} href={`#${패널id(go.id)}`}>
+              {goalDefinition(go.type).이름} ↓
+            </a>
+          ))}
+        </div>
+      )}
 
       <div className={g.cards}>
         {builtIn.map(goal => {
@@ -326,9 +361,10 @@ export default function GoalPicker({ goals, onChange, 계획연도, 물가상승
       </div>
 
       {builtIn.filter(goal => goal.selected).map(goal => (
-        <div className={g.panel} key={goal.id}>
+        <div className={g.panel} key={goal.id} id={패널id(goal.id)}>
           <div className={g.panelHead}>
             <h4>{goalDefinition(goal.type).이름} 상세</h4>
+            <a className={g.panelUp} href="#goals">↑ 목표 목록</a>
           </div>
           <Panel goal={goal} onChange={next => set(goal.id, () => next)} 계획연도={계획연도} 물가상승률={물가상승률} />
         </div>
@@ -346,7 +382,7 @@ export default function GoalPicker({ goals, onChange, 계획연도, 물가상승
               <div className={g.field}>
                 <span>상담에 포함</span>
                 <label className={g.toggle}>
-                  <input type="checkbox" checked={goal.selected} onChange={e => set(goal.id, go => ({ ...go, selected: e.target.checked }))} />
+                  <input type="checkbox" checked={goal.selected} onChange={e => 선택토글(goal, e.target.checked)} />
                   선택한 목표로 표시
                 </label>
               </div>
