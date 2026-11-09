@@ -342,8 +342,13 @@ export function sampleGoals(input: Pick<PersonaInput, '결혼비용' | '희망�
           targetDate: String(input.시작연도),
           targetAmount: input.희망매매가,
           source: manualSource('고객 희망 가격'),
+          // 희망 지역은 페르소나 자료가 서울을 전제로 적어 둔 것을 따른다 —
+          // 희망매매가 14억은 「서울 평균 15억 2,162만 원(KB 2026-01)」 기준이고
+          // 생애최초LTV 70%도 「서울 전역 규제지역(10·15)」 근거다 (persona.ts).
+          // 자치구는 자료에 없으므로 적지 않는다. 서울은 전역이 토허제 구역이라
+          // 자치구를 몰라도 판정된다.
           notes: '매수·전세·반전세·월세를 같은 기준으로 비교합니다.',
-          details: { 지역: '', 단지: '', 전용면적: null, 거래유형: '매매' },
+          details: { 지역: '서울특별시', 단지: '', 전용면적: null, 거래유형: '매매' as const },
         };
       case 'retirement':
         return {
@@ -537,4 +542,15 @@ export function validateGoalSelection(goals: FinancialGoal[]): string | null {
     if (goal.type === 'custom' && !goal.title.trim()) return '기타 목표의 이름을 입력해 주세요.';
   }
   return null;
+}
+
+/**
+ * 선택한 내 집 마련 목표의 지역 문자열. 없으면 null.
+ *
+ * 토허제 판정이 지역을 알아야 해서 한 곳에서 꺼낸다 — 화면마다 goals 를 뒤지지 않게.
+ */
+export function 주택지역(goals: FinancialGoal[]): string | null {
+  const 주택 = goals.find((g): g is FinancialGoal & { type: 'housing' } => g.type === 'housing');
+  const 지역 = 주택?.details.지역?.trim();
+  return 지역 ? 지역 : null;
 }

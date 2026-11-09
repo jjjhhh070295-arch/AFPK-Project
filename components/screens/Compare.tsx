@@ -1,6 +1,8 @@
 "use client";
 
 import { 적용규제칩, regulations, v5반영예정 } from "../../lib/data/regulations";
+import LandPermitNotice from "../ui/LandPermitNotice";
+import { 주택지역 } from "../../lib/goals";
 import { 신생아특례 } from "../../lib/calc/improve";
 import {
   노후계산식설명,
@@ -66,6 +68,7 @@ export default function Compare() {
     공무원연금보수적,
     연금override,
     set연금override,
+    client,
   } = usePlan();
 
   const { 개선, 노후, 선택노후, 적립, 적자, 결론 } = result;
@@ -924,7 +927,12 @@ export default function Compare() {
           {적용규제칩.map((c) => (
             <span key={c}>{c}</span>
           ))}
+          <span>토지거래허가구역 (매수 시)</span>
         </div>
+        <LandPermitNotice 지역={주택지역(client.goals)} 유형="매매" 제목="토지거래허가구역 — 매수안에만 적용" />
+        <p className={s.note}>
+          전세·반전세·월세는 소유권 이전이 없어 토지거래허가 대상이 아닙니다. 위 안내는 매수안에만 적용됩니다.
+        </p>
         <details className={u.details}>
           <summary>조달 수단별 적용 판단 보기 ({regulations.length}건)</summary>
           <div className={s.table}>
@@ -999,6 +1007,8 @@ export default function Compare() {
           매수안은 10년 내내 부족 자금이 해소되지 않습니다. {input.시작연도 + 9}년 기준 부족액{" "}
           {formatEok(cashflow.매수점검.at(-1)?.부족자금 ?? 0)}.
         </p>
+        {/* 토허제는 안내만 한다 — 위 금액·판정은 바뀌지 않는다 */}
+        <LandPermitNotice 지역={주택지역(client.goals)} 유형="매매" />
       </section>
 
       <Disclaimer />

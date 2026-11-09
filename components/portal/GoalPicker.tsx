@@ -36,6 +36,7 @@ import {
   type MarriageDetails,
   type VehicleDetails,
 } from '@/lib/goals';
+import LandPermitNotice from '../ui/LandPermitNotice';
 import HousingLookup from './HousingLookup';
 import VehicleLookup from './VehicleLookup';
 import g from './goals.module.css';
@@ -224,6 +225,7 @@ function HousingPanel({ goal, onChange }: { goal: FinancialGoal & { type: 'housi
           </select>
         </label>
       </div>
+      <LandPermitNotice 지역={d.지역} 유형={d.거래유형 === '매매' ? '매매' : d.거래유형} />
       <HousingLookup goal={goal} onApply={(금액, source) => onChange({ ...goal, targetAmount: 금액, source })} />
       <CommonFields goal={goal} set={patch => onChange({ ...goal, ...patch } as FinancialGoal)} />
     </>
