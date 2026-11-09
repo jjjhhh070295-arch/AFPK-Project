@@ -277,8 +277,8 @@ components/screens/previewData.ts, lib/steps.ts, 실행·점검/리포트 화면
 |---|---|---|
 | 1. 신규 등록/수정 목표 동선 | **완료** | 아래 「1단계 실제 원인」 |
 | 2. 예산·연금 7%·주택·100−나이 계산 | **완료** | `lib/allocation/budget.ts` + 테스트 44개 |
-| 3. 자산배분 화면·드래그·저장 | 미착수 | |
-| 4. PB 추천 함수 이식 | 미착수 | PB 저장소 clone 완료 (아래) |
+| 3. 자산배분 화면·드래그·저장 | 미착수 | 4단계를 먼저 했다 (아래 「순서를 바꾼 이유」) |
+| 4. PB 추천 함수 이식 | **완료** | `lib/allocation/stock-score.ts`·`portfolio.ts` + 테스트 44개. 출처 기록은 docs/VERIFICATION.md 17절 |
 | 5. 투자 포트폴리오 탭 | 미착수 | |
 | 6. 노후·실행·리포트 연결 | 미착수 | |
 
@@ -326,7 +326,8 @@ components/screens/previewData.ts, lib/steps.ts, 실행·점검/리포트 화면
 ## PB 저장소 (A-3)
 
 - `https://github.com/jjjhhh070295-arch/samsung-youngcreator-PB` 를
-  **`C:\devef\samsung-youngcreator-PB`** 로 clone 했다 (읽기 전용, AFPK-Project
+  **`C:\dev
+ef\samsung-youngcreator-PB`** 로 clone 했다 (읽기 전용, AFPK-Project
   안에 넣지 않았고 submodule 도 아니다). 커밋 **`938a05a`**.
 - 노트북 홈 폴더에 같은 이름의 로컬 사본은 **없었다** — GitHub 최신본을 썼다.
 - `goal-portfolio-simulator` 는 **찾지 못했다.** 계정 `jjjhhh070295-arch` 의 공개
@@ -355,3 +356,48 @@ if (preference.overseasSingleStock && !isSuppressed("overseasSingleStock")) {
 `scoreStock` 의 가중치는 원본 그대로다: 리서치 40% · 재무 25% · 가격 15% ·
 컨센서스 15% · 시장국면 5% (`lib/topPicks/scoring.ts:134`).
 
+
+## 순서를 바꾼 이유 (4단계를 3단계보다 먼저)
+
+지시서 7절의 순서는 3단계(화면) → 4단계(이식)다. **4단계를 먼저 했다.**
+3단계 화면이 「목표별 배분 / 투자 포트폴리오」 두 탭을 담고, 투자 포트폴리오 탭은
+4단계가 만드는 추천 함수의 출력(자산군·비중·금액·지표)을 그려야 한다. 탭 하나를
+빈 껍데기로 먼저 만들고 다시 뜯는 대신, 추천 함수와 그 타입을 먼저 확정했다.
+화면(3단계)과 투자 포트폴리오 탭(5단계)은 이어서 만든다. 각 단계의 요구사항은
+그대로 지킨다.
+
+## 4단계 — PB 추천 함수 이식
+
+전체 출처 기록(원 저장소·커밋 해시·원 파일·바꾼 내용)은 **docs/VERIFICATION.md 17절**에
+있다. 요약:
+
+| 만든 것 | 내용 |
+|---|---|
+| `lib/allocation/stock-score.ts` | `scoreStock` 과 하위 점수를 **원본 가중치·반감기 그대로** 이식. 화면에는 「교육용 참고 지표 · 투자권유 아님」 라벨로만 |
+| `lib/allocation/portfolio.ts` | 모델 비중 3안(안정·균형·성장) → 기간·선호·비상자금·제외·집중 제한 반영 → **자산군 5개**의 비중·원 단위 금액·상품 유형·역할·위험·지표 |
+| `lib/__tests__/allocation-portfolio.test.ts` | 44개. 가중치 고정, 비중 합 100, 금액 합 = 투자금, 희망수익률에 기대수익률이 끌려가지 않음, 개별 종목·티커 미노출 |
+
+**반드시 점검하라고 한 부분**(지시서 5절 끝)의 처리:
+
+- `preferenceAdjustedMetrics` — **이식하지 않았다.** 원본 `lib/portfolio.ts:1442` 가
+  희망수익률·해외 단일종목 선호에 맞춰 표시 기대수익률을 `Math.max(..., 15 + riskTilt*2)`
+  로 끌어올린다. 여기서는 **자산군 가정 × 실제 비중**으로만 계산하고 희망수익률과의
+  차이를 그대로 보여준다. 테스트로 고정했다.
+- 예시 상품·법인/고액자산가 가정 — 뺐다. ELS 버킷 삭제, 법인세·계좌 분리 기반
+  유동성 계산 대신 비상자금 확보 여부만 본다.
+- 주가·상품명·티커 — 만들지 않는다. 자산군·상품 유형까지만.
+- 실데이터 연동 — **미완료**로 기록한다. 외부 API 를 붙이지 않았고, 데이터가 없는데
+  가짜 종목·시세·실적을 만들지 않는다.
+- `goal-portfolio-simulator` — `jjjhhh070295-arch` 계정에서 찾지 못했다. 위치를
+  알려주면 `src/lib/weights.ts` 의 비중 조정 함수를 대조한다. 그동안 비중 합 맞추기는
+  PB `normalizeOptionWeights` 방식으로 대체했다.
+
+### 4단계 게이트
+
+| 항목 | 결과 |
+|---|---|
+| `npm run lint` | 통과 |
+| `npm run typecheck` | 통과 |
+| `npm test` | **638개 통과** (22 파일) |
+| `npm run build` | 통과 |
+| 김OO 부부 기준값 (`baseline.test.ts`) | **1원도 달라지지 않음** — 이 단계는 순수 함수만 추가했고 어느 화면에도 연결하지 않았다 |
