@@ -53,8 +53,8 @@ function item(r: FixtureRow): string {
       <dealMonth>${r.월}</dealMonth>
       <dealDay>${r.일}</dealDay>
       <dealingGbn>${r.거래유형 ?? ''}</dealingGbn>
-      <cdealType>${r.해제여부 ?? ''}</cdealType>
-      <cdealDay>${r.해제일 ?? ''}</cdealDay>
+      <cdealType>${r.해제여부 ?? ' '}</cdealType>
+      <cdealDay>${r.해제일 ?? ' '}</cdealDay>
       <roadNm>데모로</roadNm>
     </item>`;
 }
@@ -86,14 +86,30 @@ export const emptyXml = `<?xml version="1.0" encoding="UTF-8"?>
   <body><items/><numOfRows>0</numOfRows><pageNo>1</pageNo><totalCount>0</totalCount></body>
 </response>`;
 
-/** 인증키 오류 응답 */
+/**
+ * 인증키 오류 응답 — **2026-11-09 실제 응답을 그대로 옮긴 것.**
+ *
+ * 등록되지 않은 키로 호출하면 포털은 `HTTP 403` 과 함께 이 본문을 준다.
+ * `errMsg` 에 영문 상수, `returnAuthMsg` 에 한국어가 온다 (전에는 둘을 바꿔 적어 두었다).
+ * 상태 코드가 403 이라는 점이 중요하다 — 본문을 읽기 전에 `res.ok` 로 던지면
+ * `returnReasonCode` 를 놓친다 (`응답오류판정` 참고).
+ */
 export const authErrorXml = `<?xml version="1.0" encoding="UTF-8"?>
 <OpenAPI_ServiceResponse>
-  <cmmMsgHeader>
-    <returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg>
-    <returnReasonCode>30</returnReasonCode>
-  </cmmMsgHeader>
+<cmmMsgHeader>
+  <errMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</errMsg>
+  <returnAuthMsg>등록되지 않은 서비스키</returnAuthMsg>
+  <returnReasonCode>30</returnReasonCode>
+</cmmMsgHeader>
 </OpenAPI_ServiceResponse>`;
+
+/**
+ * 실제 응답의 `<item>` 한 건 — **2026-11-09 서울 송파구(11710) 2026-09 매매 자료.**
+ *
+ * 공개 자료이고 개인정보가 없다. 필드명·빈값 표현(공백 한 칸)·금액 쉼표 표기를
+ * 코드가 계속 맞게 읽는지 지키는 회귀 테스트용이다. 값은 손대지 않았다.
+ */
+export const 실제응답item = `<response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header><body><items><item><aptDong> </aptDong><aptNm>팰리스힐</aptNm><aptSeq>11710-6465</aptSeq><bonbun>0127</bonbun><bubun>0001</bubun><buildYear>2009</buildYear><buyerGbn>개인</buyerGbn><cdealDay> </cdealDay><cdealType> </cdealType><dealAmount>80,000</dealAmount><dealDay>8</dealDay><dealMonth>9</dealMonth><dealYear>2026</dealYear><dealingGbn>중개거래</dealingGbn><estateAgentSggNm>서울 송파구</estateAgentSggNm><excluUseAr>84.29</excluUseAr><floor>6</floor><jibun>127-1</jibun><landCd>1</landCd><landLeaseholdGbn>N</landLeaseholdGbn><rgstDate> </rgstDate><roadNm>오금로53길</roadNm><roadNmBonbun>00039</roadNmBonbun><roadNmBubun>00010</roadNmBubun><roadNmCd>4169408</roadNmCd><roadNmSeq>01</roadNmSeq><roadNmSggCd>11710</roadNmSggCd><roadNmbCd>0</roadNmbCd><sggCd>11710</sggCd><slerGbn>개인</slerGbn><umdCd>11300</umdCd><umdNm>거여동</umdNm></item></items><numOfRows>1</numOfRows><pageNo>1</pageNo><totalCount>322</totalCount></body></response>`;
 
 /** 서비스 한도 초과 응답 */
 export const limitErrorXml = `<?xml version="1.0" encoding="UTF-8"?>

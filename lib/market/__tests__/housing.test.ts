@@ -117,7 +117,8 @@ describe('응답 파싱', () => {
 
   it('인증키·한도 오류 응답의 코드를 읽는다', () => {
     expect(헤더읽기(authErrorXml).코드).toBe('30');
-    expect(헤더읽기(authErrorXml).메시지).toBe('SERVICE_KEY_IS_NOT_REGISTERED_ERROR');
+    // 실제 응답은 returnAuthMsg 에 한국어, errMsg 에 영문 상수를 담는다 (2026-11-09 확인).
+    expect(헤더읽기(authErrorXml).메시지).toBe('등록되지 않은 서비스키');
     expect(헤더읽기(limitErrorXml).코드).toBe('22');
   });
 

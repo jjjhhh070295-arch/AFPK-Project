@@ -8,11 +8,11 @@
  *
  * 과거 신고된 거래 자료다. 미래 가격 예측이나 매수 추천이 아니다.
  *
- * ⚠ 응답 필드명 — 공공데이터포털 상세 페이지의 「출력결과」 표는 header·body 두
- * 항목만 싣고 세부 필드를 문서에 담지 않는다. 아래 FIELDS 는 포털 활용가이드와
- * 공개된 호출 예시에서 확인한 이름이며, 인증키를 발급한 뒤 실제 응답 한 건으로
- * 반드시 재확인해야 한다 (README 「주택 시세 조회」 절 참고). 그래서 화면의
- * 조회 결과에는 '확인 필요' 배지를 붙인다.
+ * 응답 필드명 — 2026-11-09 **실제 응답으로 대조 완료**. 발급받은 인증키로
+ * 서울 송파구(11710) 2026-09 매매 322건을 받아 아래 FIELDS 15개가 모두 응답
+ * 태그와 일치하는 것을 확인했다 (불일치 0건). 자세한 기록은 VERIFICATION 10.3.
+ * 포털 상세 페이지의 「출력결과」 표가 header·body 두 항목만 싣는 것은 그대로이므로,
+ * 필드명의 1차 근거는 이 대조 기록이다.
  *
  * 이 파일은 서버에서만 쓴다. 인증키는 여기서도 다루지 않는다 —
  * Route Handler(`app/api/market/housing/route.ts`)가 환경변수에서 읽는다.
@@ -219,6 +219,61 @@ export function 헤더읽기(xml: string): 응답헤더 {
     코드: 태그값(xml, 'resultCode') || 태그값(xml, 'returnReasonCode'),
     메시지: 태그값(xml, 'resultMsg') || 태그값(xml, 'returnAuthMsg'),
   };
+}
+
+/** 정상 응답 코드. 포털은 `000` 을 쓰고 일부 서비스가 `00`·`0` 을 쓴다. */
+export const 정상코드 = ['000', '00', '0'] as const;
+
+export type 응답오류 =
+  /** 포털이 알려준 오류 코드 — 안내 문구를 코드별로 고를 수 있다 */
+  | { kind: 'portal'; 코드: string; 원문: string }
+  /** 본문에서 코드를 찾지 못한 HTTP 오류 */
+  | { kind: 'http'; 상태: number };
+
+/**
+ * 포털 응답이 오류인지 판정한다.
+ *
+ * **본문의 오류 코드를 HTTP 상태보다 먼저 본다.** 포털은 인증키 오류를
+ * `HTTP 403` + `<returnReasonCode>30</returnReasonCode>` 로 돌려주므로,
+ * `res.ok` 만 보고 먼저 던지면 코드를 읽지 못해 안내가 「네트워크 오류」로
+ * 뭉개진다 (실제 응답으로 확인 — VERIFICATION 10.3).
+ *
+ * @param xml 응답 본문 (HTTP 상태와 무관하게 먼저 읽어서 넘긴다)
+ * @param ok `Response.ok`
+ * @param 상태 HTTP 상태 코드
+ * @returns 오류가 아니면 null
+ */
+export function 응답오류판정(xml: string, ok: boolean, 상태: number): 응답오류 | null {
+  const 헤더 = 헤더읽기(xml);
+  if (헤더.코드 && !(정상코드 as readonly string[]).includes(헤더.코드)) {
+    return { kind: 'portal', 코드: 헤더.코드, 원문: 헤더.메시지 };
+  }
+  if (!ok) return { kind: 'http', 상태 };
+  return null;
+}
+
+/**
+ * 공공데이터포털 공통 오류 코드를 한국어 안내로 바꾼다.
+ *
+ * 원본 메시지는 영문 상수(`SERVICE_KEY_IS_NOT_REGISTERED_ERROR` 등)라 그대로
+ * 보여주면 무슨 일인지 알 수 없다. 코드별로 다음에 할 일을 알려준다.
+ */
+export function 포털오류메시지(코드: string, 원문: string): string {
+  switch (코드) {
+    case '30':
+      return '등록되지 않은 인증키입니다. 공공데이터포털에서 발급한 키인지, 이 API 활용신청이 승인되었는지 확인해 주세요.';
+    case '31':
+      return '인증키 사용 기간이 만료되었습니다. 공공데이터포털에서 연장해 주세요.';
+    case '22':
+      return '오늘 조회 한도를 넘었습니다. 잠시 뒤에 다시 시도해 주세요.';
+    case '20':
+      return '이 인증키로는 해당 서비스에 접근할 수 없습니다. 활용신청 승인 상태를 확인해 주세요.';
+    case '04':
+    case '12':
+      return '공공데이터포털에서 서비스를 찾을 수 없다고 응답했습니다. 잠시 뒤에 다시 시도해 주세요.';
+    default:
+      return `공공데이터포털이 오류로 응답했습니다${원문 ? ` (${원문})` : ''}. 잠시 뒤에 다시 시도해 주세요.`;
+  }
 }
 
 export function 전체건수(xml: string): number | null {

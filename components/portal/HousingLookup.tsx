@@ -152,7 +152,6 @@ export default function HousingLookup({ goal, onApply }: Props) {
               <b>
                 조건에 맞는 거래 {상태.결과.일치.length}건
                 {상태.결과.데모 && <span className={g.demo}>데모 데이터</span>}
-                <span className={g.verify}>확인 필요</span>
               </b>
               <small>
                 {상태.결과.일치집계?.기간 ?? '—'} · 조회 {new Date(상태.결과.조회시각).toLocaleString('ko-KR')}

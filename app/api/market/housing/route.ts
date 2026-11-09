@@ -17,10 +17,11 @@ import {
   거래목록파싱,
   결과만들기,
   상한,
+  응답오류판정,
   조건검증,
   조회월들,
   전체건수,
-  헤더읽기,
+  포털오류메시지,
   type 실거래,
   type 조회결과,
   type 조회조건,
@@ -44,25 +45,6 @@ function 오류(상태: number, 메시지: string, 안내?: string) {
   return Response.json({ 오류: 메시지, ...(안내 ? { 안내 } : {}) }, { status: 상태 });
 }
 
-/** 공공데이터포털 공통 오류 코드를 한국어 상태로 바꾼다. */
-function 포털오류메시지(코드: string, 원문: string): string {
-  switch (코드) {
-    case '30':
-      return '등록되지 않은 인증키입니다. 공공데이터포털에서 발급한 키인지, 이 API 활용신청이 승인되었는지 확인해 주세요.';
-    case '31':
-      return '인증키 사용 기간이 만료되었습니다. 공공데이터포털에서 연장해 주세요.';
-    case '22':
-      return '오늘 조회 한도를 넘었습니다. 잠시 뒤에 다시 시도해 주세요.';
-    case '20':
-      return '이 인증키로는 해당 서비스에 접근할 수 없습니다. 활용신청 승인 상태를 확인해 주세요.';
-    case '04':
-    case '12':
-      return '공공데이터포털에서 서비스를 찾을 수 없다고 응답했습니다. 잠시 뒤에 다시 시도해 주세요.';
-    default:
-      return `공공데이터포털이 오류로 응답했습니다${원문 ? ` (${원문})` : ''}. 잠시 뒤에 다시 시도해 주세요.`;
-  }
-}
-
 async function 월조회(조건: 조회조건, 계약월: string, 키: string): Promise<{ 거래: 실거래[]; 잘림: boolean }> {
   const url = new URL(MOLIT_ENDPOINT);
   url.searchParams.set('serviceKey', 키);
@@ -73,23 +55,29 @@ async function 월조회(조건: 조회조건, 계약월: string, 키: string): 
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 요청시간제한);
-  let xml: string;
+  let xml = '';
+  let ok = false;
+  let 상태 = 0;
   try {
     const res = await fetch(url, {
       signal: controller.signal,
       cache: 'no-store',
       headers: { Accept: 'application/xml' },
     });
-    if (!res.ok) throw new Error(`상태 ${res.status}`);
+    ok = res.ok;
+    상태 = res.status;
+    // 상태만 보고 먼저 던지지 않는다 — 포털은 인증키 오류를 HTTP 403 +
+    // <returnReasonCode>30</returnReasonCode> 로 돌려주므로 본문을 먼저 읽어야
+    // 코드별 한국어 안내를 고를 수 있다.
     xml = await res.text();
   } finally {
     clearTimeout(timer);
   }
 
-  const 헤더 = 헤더읽기(xml);
-  // 정상 코드는 '000' 또는 '00'. 그 밖의 코드는 포털 오류다.
-  if (헤더.코드 && !['000', '00', '0'].includes(헤더.코드)) {
-    throw new PortalError(헤더.코드, 헤더.메시지);
+  const 오류판정 = 응답오류판정(xml, ok, 상태);
+  if (오류판정) {
+    if (오류판정.kind === 'portal') throw new PortalError(오류판정.코드, 오류판정.원문);
+    throw new Error(`상태 ${오류판정.상태}`);
   }
 
   const 전체 = 전체건수(xml);
