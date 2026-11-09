@@ -15,6 +15,7 @@ import { 육아휴직개월 } from "../income";
 import { 공통현금흐름, 연도목록, 연양육비, 육아휴직수당, 자녀지원금, 현금흐름 } from "../cashflow";
 import { 신생아특례대환 } from "../improve";
 import { 은퇴시뮬레이션 } from "../retirement";
+import { defaultGoals } from "../../goals";
 import { 사전질문 } from "../../advisor";
 import { calculatePlan, defaultSettings } from "../../plan";
 import { validateInput } from "../../client-fields";
@@ -82,13 +83,16 @@ describe("자녀 수 0명", () => {
   });
 
   it("상담 질문도 자녀 없는 가정으로 답한다", () => {
+    const ctx = { input: 무자녀, goals: defaultGoals(), selected: "반전세" as const };
     for (const q of 사전질문) {
-      const a = q.answer(무자녀);
+      const a = q.answer(ctx);
       expect(a.본문.length).toBeGreaterThan(0);
       expect(a.본문.every((줄) => !줄.includes("undefined") && !줄.includes("NaN"))).toBe(true);
     }
+    // 자녀가 없으면 출산 질문(Q6)은 목록에서 빠지고 이유를 알려준다.
     const q6 = 사전질문.find((q) => q.id === "Q6")!;
-    expect(q6.answer(무자녀).본문[0]).toContain("자녀 계획이 없어");
+    expect(q6.해당!(ctx)).toBe(false);
+    expect(q6.숨김이유!(ctx)).toContain("자녀 계획이 없어");
   });
 
   it("입력값 검증을 통과한다 — 쓰이지 않는 출생연도 칸이 저장을 막지 않는다", () => {
