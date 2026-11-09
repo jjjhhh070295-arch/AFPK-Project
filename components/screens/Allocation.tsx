@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 
 import { 자산군들, 집중한도, type 자산군 } from "../../lib/allocation/portfolio";
 import { 배분항목키들 } from "../../lib/allocation/allocation";
+import { 노후연결만들기 } from "../../lib/allocation/link";
 import { formatKRW, formatMan } from "../../lib/format";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
@@ -452,6 +453,55 @@ function PortfolioTab() {
 }
 
 // ---------------------------------------------------------------------------
+// 노후 연결 — 수익률 가정 하나만 건드린다
+// ---------------------------------------------------------------------------
+
+function RetirementLink() {
+  const { 배분, 투자수익률, set투자수익률 } = usePlan();
+  const 연결 = 노후연결만들기(배분, 투자수익률);
+
+  return (
+    <div className={a.row}>
+      <div className={a.rowHead}>
+        <div>
+          <strong>노후 시뮬레이션 연결</strong>
+          <small>
+            자산배분은 월 잉여금을 나누는 일입니다. 노후 자산에 새 돈을 더하지 않습니다 —
+            연금 적립액은 이미 월 잉여금 안에 들어가 있습니다. 배분이 바꾸는 것은 그 돈에
+            붙는 <b>수익률 가정</b>입니다.
+          </small>
+        </div>
+      </div>
+      {연결.해당 ? (
+        <>
+          <p className={a.recommend}>
+            일반 투자금 기준 기대수익률 <b>{연결.기대수익률}%</b> <AssumeBadge /> · 지금 노후 계산에
+            쓰는 가정 <b>{연결.현재가정}%</b>
+            {연결.차이 !== 0 && ` · 차이 ${연결.차이 > 0 ? "+" : ""}${연결.차이}%p`}
+          </p>
+          <div className={a.actions}>
+            <button
+              type="button"
+              disabled={연결.차이 === 0}
+              onClick={() => set투자수익률(연결.기대수익률 / 100)}
+            >
+              노후 가정 수익률을 {연결.기대수익률}% 로 맞추기
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className={a.recommend}>{연결.주의[0]}</p>
+      )}
+      <ul className={a.warn}>
+        {연결.주의.slice(연결.해당 ? 0 : 1).map((w) => (
+          <li key={w}>{w}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // 화면
 // ---------------------------------------------------------------------------
 
@@ -485,6 +535,8 @@ export default function Allocation() {
       </div>
 
       {탭 === "목표" ? <GoalTab /> : <PortfolioTab />}
+
+      <RetirementLink />
 
       {배분.재검토.length > 0 && (
         <div className={a.review}>
