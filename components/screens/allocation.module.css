@@ -1,0 +1,274 @@
+/* 자산배분 화면 — 탭·배분 행·포트폴리오 표 */
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 18px;
+  flex-wrap: wrap;
+}
+.tabs button {
+  border: 1px solid #d7e0ee;
+  background: #fff;
+  color: #4b5d78;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tabs button[aria-pressed="true"] {
+  background: #285bd3;
+  border-color: #285bd3;
+  color: #fff;
+}
+
+.budget {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.budget div {
+  background: #f5f8fd;
+  border: 1px solid #e3eaf6;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.budget span {
+  display: block;
+  font-size: 11.5px;
+  color: #6b7c96;
+  font-weight: 600;
+}
+.budget b {
+  font-size: 15px;
+  color: #1f3c6e;
+  font-variant-numeric: tabular-nums;
+}
+
+.row {
+  border: 1px solid #e3eaf6;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.rowHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rowHead strong {
+  font-size: 14px;
+}
+.rowHead small {
+  display: block;
+  font-size: 11.5px;
+  color: #6b7c96;
+  font-weight: 600;
+}
+.amount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.amount input[type="number"] {
+  width: 130px;
+  padding: 6px 8px;
+  border: 1px solid #d7e0ee;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.amount span {
+  font-size: 12px;
+  color: #6b7c96;
+  font-weight: 600;
+}
+.lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #4b5d78;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.recommend {
+  font-size: 11.5px;
+  color: #6b7c96;
+  font-weight: 600;
+  margin: 6px 0 0;
+}
+.changed {
+  color: #c2410c;
+}
+
+.remain {
+  background: #eef3fc;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f3c6e;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.over {
+  background: #fdecec;
+  color: #a4232a;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0 6px;
+}
+.actions button {
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid #d7e0ee;
+  background: #fff;
+  color: #34486a;
+}
+.actions button.apply {
+  background: #285bd3;
+  border-color: #285bd3;
+  color: #fff;
+}
+.actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.applied {
+  font-size: 12px;
+  color: #19654a;
+  font-weight: 700;
+}
+
+.warn {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: #6b7c96;
+  line-height: 1.7;
+}
+.warn li::marker {
+  color: #a8b5c9;
+}
+.review {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 12px 0;
+}
+.review b {
+  display: block;
+  font-size: 12.5px;
+  color: #9a3412;
+  margin-bottom: 4px;
+}
+.review ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: #7c2d12;
+  line-height: 1.7;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.option {
+  text-align: left;
+  border: 1px solid #d7e0ee;
+  background: #fff;
+  border-radius: 14px;
+  padding: 12px;
+  cursor: pointer;
+}
+.option[aria-pressed="true"] {
+  border-color: #285bd3;
+  box-shadow: 0 0 0 2px #dbe6fb inset;
+}
+.option strong {
+  font-size: 13.5px;
+  display: block;
+}
+.option small {
+  display: block;
+  font-size: 11.5px;
+  color: #6b7c96;
+  font-weight: 600;
+  margin-top: 4px;
+  line-height: 1.6;
+}
+
+.constraints {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.constraints label {
+  font-size: 11.5px;
+  color: #4b5d78;
+  font-weight: 700;
+  display: block;
+}
+.constraints input,
+.constraints select {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px solid #d7e0ee;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.excludes {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.assumeBadge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 10.5px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+.scoreNote {
+  font-size: 11.5px;
+  color: #6b7c96;
+  font-weight: 600;
+  margin-top: 10px;
+}
+
+@media (max-width: 760px) {
+  .amount input[type="number"] {
+    width: 100%;
+  }
+  .rowHead {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

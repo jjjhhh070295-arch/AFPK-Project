@@ -1,5 +1,6 @@
 "use client";
 
+import { 실행항목만들기 } from "../../lib/allocation/link";
 import { 고객확인항목 } from "../../lib/data/checklist";
 import { 적자연도 } from "../../lib/calc/retirement";
 import { formatKRW, formatMan } from "../../lib/format";
@@ -12,7 +13,9 @@ import Disclaimer from "../ui/Disclaimer";
 
 /** 5단계 — 설계안 실행 */
 export default function Execution() {
-  const { input, housing, cashflow, selected, 대환적용, result, client, updateClient } = usePlan();
+  const { input, housing, cashflow, selected, 대환적용, result, client, updateClient, 배분 } = usePlan();
+  // 「배분안 적용」을 누른 뒤에만 실행 항목이 생긴다 — 추천값을 확정한 계획처럼 보여주지 않는다.
+  const 배분실행 = 실행항목만들기(배분.적용);
   const done = client.checklist;
   const toggle = (id: string) => updateClient(c => ({ ...c, checklist: { ...c.checklist, [id]: !c.checklist[id] } }));
 
@@ -98,6 +101,35 @@ export default function Execution() {
             </div>
           ))}
         </div>
+        {배분실행.length > 0 && (
+          <>
+            <h3>확정한 자산배분 — 매달 할 일</h3>
+            <div className={s.tasks}>
+              {배분실행.map((t, i) => (
+                <div key={t.id} style={{ opacity: done[t.id] ? 0.55 : 1 }}>
+                  <span>{String(타임라인.length + i + 1).padStart(2, "0")}</span>
+                  <div>
+                    <small className={s.eyebrow}>매달 · {formatKRW(t.월금액)}</small>
+                    <h3 style={{ textDecoration: done[t.id] ? "line-through" : undefined }}>{t.제목}</h3>
+                    <p>{t.설명}</p>
+                  </div>
+                  <button type="button" className={done[t.id] ? s.primary : s.button} onClick={() => toggle(t.id)}>
+                    {done[t.id] ? "완료됨" : "완료 표시"}
+                  </button>
+                </div>
+              ))}
+            </div>
+            <p className={s.note}>
+              5단계 자산배분에서 적용한 금액입니다 (적용 시각{" "}
+              {new Date(배분.적용!.적용시각).toLocaleString("ko-KR")}). 배분을 다시 적용하면 이 금액도 바뀝니다.
+            </p>
+          </>
+        )}
+        {배분실행.length === 0 && (
+          <p className={s.note}>
+            자산배분 화면에서 「배분안 적용」을 누르면 목표별 매달 금액이 실행 항목으로 들어옵니다.
+          </p>
+        )}
         <p className={s.note}>
           완료 표시는 이 브라우저에만 저장됩니다
           <InfoTip label="localStorage 를 쓰며, 저장이 막힌 환경에서는 표시만 사라지고 화면은 그대로 동작합니다." />

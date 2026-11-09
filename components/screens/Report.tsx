@@ -4,6 +4,7 @@ import { 변경트리거, 점검주기 } from "../../lib/data/checklist";
 import { goalLabel, goalStatusLabel, goalTargetLabel, priorityLabel, selectedGoals, 반영전 } from "../../lib/goals";
 import { 연금세액공제한도, 적자연도 } from "../../lib/calc/retirement";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
+import { 리포트배분만들기 } from "../../lib/allocation/link";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
 import u from "../ui/ui.module.css";
@@ -14,13 +15,14 @@ import { StatusBadge } from "../ui/Badges";
 
 /** 6단계 — 설계안 점검 */
 export default function Report() {
-  const { input, equity, housing, cashflow, selected, 대환적용, 대환금리, 투자수익률, 노후충격, 생활비방식, 생활수준, 보수적연금, 퇴직급여반영, 퇴직연금설정, 연금override, result, client } = usePlan();
+  const { 배분, input, equity, housing, cashflow, selected, 대환적용, 대환금리, 투자수익률, 노후충격, 생활비방식, 생활수준, 보수적연금, 퇴직급여반영, 퇴직연금설정, 연금override, result, client } = usePlan();
   const 조달 = housing[selected];
   const sc = cashflow.시나리오[selected];
   const { 개선, 선택노후, 결론 } = result;
   const 선택목표 = selectedGoals(client.goals);
   const 적자 = 적자연도(input, selected);
   const 납입시작 = (적자.at(-1) ?? input.시작연도 - 1) + 1;
+  const 배분리포트 = 리포트배분만들기(배분);
 
   const 절 = [
     {
@@ -212,6 +214,115 @@ export default function Report() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className={s.panel}>
+        <Heading
+          tag="ALLOCATION"
+          title={배분리포트.적용됨 ? "자산배분 — 최종 조정안" : "자산배분 — 추천안 (아직 적용하지 않음)"}
+        >
+          <span className={s.muted}>
+            {배분리포트.적용됨 && 배분리포트.적용시각
+              ? `${new Date(배분리포트.적용시각).toLocaleString("ko-KR")} 적용`
+              : "적용 전이라 노후·현금흐름 결과에는 반영되지 않았습니다"}
+          </span>
+        </Heading>
+        <div className={s.table}>
+          <table>
+            <thead>
+              <tr>
+                <th>목표</th>
+                <th>추천 월 금액</th>
+                <th>최종 조정안</th>
+                <th>목표 대비 부족</th>
+              </tr>
+            </thead>
+            <tbody>
+              {배분리포트.항목.map((it) => (
+                <tr key={it.키}>
+                  <td>{it.이름}</td>
+                  <td>{formatKRW(it.추천)}</td>
+                  <td style={{ fontWeight: it.최종 !== it.추천 ? 700 : undefined }}>{formatKRW(it.최종)}</td>
+                  <td>{it.부족 > 0 ? formatKRW(it.부족) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>합계 / 월 배분 가능액</td>
+                <td>{formatKRW(배분리포트.합계.추천)}</td>
+                <td>{formatKRW(배분리포트.합계.최종)}</td>
+                <td>가능액 {formatKRW(배분리포트.합계.가능액)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <h3>일반 투자금</h3>
+        <p className={s.muted}>
+          {formatKRW(배분리포트.일반투자.금액)} 가운데 안전자산{" "}
+          {Math.round(배분리포트.일반투자.안전비중 * 100)}% ({formatKRW(배분리포트.일반투자.안전금액)}) ·
+          투자자산 {formatKRW(배분리포트.일반투자.투자금액)}. 나이 기준{" "}
+          {배분리포트.일반투자.나이기준}.
+        </p>
+
+        {배분리포트.포트폴리오.length > 0 && (
+          <div className={s.table}>
+            <table>
+              <thead>
+                <tr>
+                  <th>자산군</th>
+                  <th>비중</th>
+                  <th>월 금액</th>
+                  <th>원금보장</th>
+                </tr>
+              </thead>
+              <tbody>
+                {배분리포트.포트폴리오.map((x) => (
+                  <tr key={x.자산군}>
+                    <td>{x.자산군}</td>
+                    <td>{x.비중}%</td>
+                    <td>{formatKRW(x.금액)}</td>
+                    <td>{x.원금보장 ? "예 (예금자보호 한도 내)" : "아니오"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className={s.muted}>
+          포트폴리오 기대수익률 {배분리포트.지표.기대수익률}% (명목 · 가정) · 변동성{" "}
+          {배분리포트.지표.변동성}% · 1년 손실 가능 범위 약 {Math.abs(배분리포트.지표.손실가능)}%
+          {배분리포트.지표.희망차이 !== null &&
+            ` · 희망수익률과의 차이 ${배분리포트.지표.희망차이}%p`}
+        </p>
+
+        {배분리포트.적자경고 && (
+          <p className={s.note}>
+            <b>유지 가능성</b> {배분리포트.적자경고}
+          </p>
+        )}
+
+        <h3>아직 채우지 못한 목표</h3>
+        {배분리포트.미충족.length === 0 ? (
+          <p className={s.muted}>지금 배분으로 모든 목표의 월 필요액을 채웠습니다.</p>
+        ) : (
+          <ul className={s.checks}>
+            {배분리포트.미충족.map((m) => (
+              <li key={m.이름}>
+                <b>{m.이름}</b> {m.부족 > 0 ? `${formatKRW(m.부족)} 부족 — ` : ""}
+                {m.설명}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <h3>계산 가정</h3>
+        <ul className={s.checks}>
+          {배분리포트.가정.map((g) => (
+            <li key={g}>{g}</li>
+          ))}
+        </ul>
       </section>
 
       <section className={s.panel}>

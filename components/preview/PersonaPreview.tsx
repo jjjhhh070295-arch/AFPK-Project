@@ -16,6 +16,7 @@ import Information from "../screens/Information";
 import Dashboard from "../screens/Dashboard";
 import Compare from "../screens/Compare";
 import Execution from "../screens/Execution";
+import Allocation from "../screens/Allocation";
 import Report from "../screens/Report";
 import { steps } from "../screens/previewData";
 
@@ -32,6 +33,8 @@ function Screen({ active, go }: { active: number; go: (n: number) => void }) {
       return <Compare />;
     case 4:
       return <Execution />;
+    case 5:
+      return <Allocation />;
     default:
       return <Report />;
   }

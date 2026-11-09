@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { useClientStore } from './ClientStoreProvider';
+import { 기본배분설정 } from '@/lib/allocation/allocation';
 import { defaultSettings, type ClientRecord } from '@/lib/plan';
 import { defaultInput, type PersonaInput } from '@/lib/data/persona';
 import { assumptionKeys, customerGroups, personalKeys, requiredKeys, fieldLabel, fieldUnit, limits, validateInput, type InputKey } from '@/lib/client-fields';
@@ -43,7 +44,7 @@ function Form({ client, store }: { client?: ClientRecord; store: ReturnType<type
     } else {
       const now = new Date().toISOString();
       const id = `LP-${new Date().getFullYear()}-${crypto.randomUUID().slice(0,8)}`;
-      await store.저장({id,name:name.trim(),notes:notes.trim(),isExample:false,createdAt:now,updatedAt:now,input,initialInput:{...input},settings:defaultSettings(),checklist:{},informationChecks:{},goals});
+      await store.저장({id,name:name.trim(),notes:notes.trim(),isExample:false,createdAt:now,updatedAt:now,input,initialInput:{...input},settings:defaultSettings(),checklist:{},informationChecks:{},goals,allocation:기본배분설정()});
       router.push(`/clients/${id}?step=1`);
     }
   }

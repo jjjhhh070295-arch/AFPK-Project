@@ -1,5 +1,6 @@
 import { defaultInput, type PersonaInput } from './data/persona';
 import { sampleGoals, type FinancialGoal } from './goals';
+import { 기본배분설정, type 자산배분설정 } from './allocation/allocation';
 import { 신생아특례, 신생아특례대환 } from './calc/improve';
 import { 은퇴비교, 은퇴시뮬레이션, 은퇴전적립, 적자연도, 노후결론만들기, 퇴직연금기본, type 생활수준, type 생활비방식, type 퇴직연금설정 } from './calc/retirement';
 
@@ -47,11 +48,16 @@ export type ClientRecord = {
   checklist: Record<string, boolean>; informationChecks: Record<string, boolean>;
   /** 고객이 선택한 재무목표. 선택한 목표만 상담 화면과 리포트에 나온다. */
   goals: FinancialGoal[];
+  /**
+   * 자산배분 설정 — 사용자 조정값과 「배분안 적용」 스냅샷.
+   * `적용` 이 null 인 동안은 노후·현금흐름·리포트의 기존 계산을 바꾸지 않는다.
+   */
+  allocation: 자산배분설정;
 };
 
 export function sampleClient(): ClientRecord {
   return { id: 'LP-2026-0004', name: '김OO 부부', notes: '결혼 · 첫 집 마련 · 두 자녀 · 노후 준비',
     isExample: true, createdAt: '2026-10-28T00:00:00.000Z', updatedAt: '2026-10-28T00:00:00.000Z',
     input: { ...defaultInput }, initialInput: { ...defaultInput }, settings: defaultSettings(), checklist: {}, informationChecks: {},
-    goals: sampleGoals(defaultInput) };
+    goals: sampleGoals(defaultInput), allocation: 기본배분설정() };
 }

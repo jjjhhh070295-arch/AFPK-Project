@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEMO_PASSWORD, DEMO_USERNAME } from '../auth';
+import { 기본배분설정 } from '../allocation/allocation';
 import { defaultInput, type PersonaInput } from '../data/persona';
 import { defaultSettings, sampleClient, type ClientRecord } from '../plan';
 import { validateInput } from '../client-fields';
@@ -42,6 +43,7 @@ function 신규고객저장(name: string, goals: FinancialGoal[], draft: Persona
       isExample: false,
       createdAt: now,
       updatedAt: now,
+      allocation: 기본배분설정(),
       input,
       initialInput: { ...input },
       settings: defaultSettings(),
@@ -158,7 +160,7 @@ describe('새로고침 후 유지', () => {
     expect('레코드' in 저장).toBe(true);
     if (!('레코드' in 저장)) return;
 
-    const 다시 = migrateStored(serialize([저장.레코드]), null, null);
+    const 다시 = migrateStored(serialize([저장.레코드]), null, null, null);
     expect(다시.clients).toHaveLength(1);
     const c = 다시.clients[0]!;
     expect(c.goals).toEqual(저장.레코드.goals);
@@ -175,7 +177,7 @@ describe('새로고침 후 유지', () => {
     expect('레코드' in a && '레코드' in b).toBe(true);
     if (!('레코드' in a) || !('레코드' in b)) return;
     const 저장 = serialize([sampleClient(), a.레코드, { ...b.레코드, id: 'LP-2026-zzzz9999' }]);
-    const 다시 = migrateStored(저장, null, null);
+    const 다시 = migrateStored(저장, null, null, null);
     expect(다시.clients).toHaveLength(3);
     expect(selectedGoals(다시.clients[1]!.goals).map(g => g.type)).toEqual(['marriage']);
     expect(selectedGoals(다시.clients[2]!.goals).map(g => g.type).sort()).toEqual(['housing', 'retirement']);
