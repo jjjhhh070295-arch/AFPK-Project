@@ -3,6 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { logout } from "../../app/actions";
+import { DEMO_BADGE, DEMO_NOTE } from "../../lib/demo";
+import { stepFromParam } from "../../lib/steps";
 import portal from "../portal/portal.module.css";
 
 import { usePlan } from "../PlanContext";
@@ -35,9 +37,14 @@ function Screen({ active, go }: { active: number; go: (n: number) => void }) {
   }
 }
 
-export default function PersonaPreview({ storageError }: { storageError: string | null }) {
+export default function PersonaPreview({ storageError, readOnly = false, initialStep }: {
+  storageError: string | null;
+  readOnly?: boolean;
+  /** 서버가 `?step=` 에서 정한 초기 화면. 주면 클라이언트 쿼리 대신 이 값을 쓴다. */
+  initialStep?: number;
+}) {
   const params = useSearchParams();
-  const [active, setActive] = useState(params.get("step") === "1" ? 1 : 0);
+  const [active, setActive] = useState(() => initialStep ?? stepFromParam(params.get("step")));
   const { selected, input, client } = usePlan();
   const meta = steps[active]!;
 
@@ -54,7 +61,7 @@ export default function PersonaPreview({ storageError }: { storageError: string 
             LIFEPLAN<small>라이프플랜 AI</small>
           </div>
         </Link>
-        <div className={portal.customerNav}><Link href="/">홈</Link><Link href="/clients">고객 목록</Link></div>
+        <div className={portal.customerNav}><Link href="/">홈</Link>{readOnly ? <Link href="/login">로그인</Link> : <Link href="/clients">고객 목록</Link>}</div>
         <p className={s.workspace}>재무설계 6단계</p>
         <nav aria-label="재무설계 단계">
           {steps.map((t, i) => (
@@ -98,12 +105,16 @@ export default function PersonaPreview({ storageError }: { storageError: string 
             <b>
               {client.name}<small>{client.id}</small>
             </b>
-            <form action={logout}><button className={s.button}>로그아웃</button></form>
+            {readOnly
+              ? <b className={s.badge} data-demo="readonly">{DEMO_BADGE}</b>
+              : <form action={logout}><button className={s.button}>로그아웃</button></form>}
           </div>
         </header>
 
         <main className={s.content}>
-          <div className={portal.customerNav} data-print="hide"><Link href="/clients">← 고객 목록</Link><Link href={`/clients/${client.id}/edit`}>고객 정보 수정</Link>{client.isExample && <b>예시 고객</b>}<span>{storageError ? "저장 확인 필요" : "이 브라우저에 자동 저장"}</span></div>
+          {readOnly
+            ? <><div className={portal.customerNav} data-print="hide"><Link href="/">← 홈</Link><Link href="/login">플래너 로그인</Link><b>{DEMO_BADGE}</b><span>저장하지 않습니다</span></div><p className={portal.notice}>{DEMO_NOTE}</p></>
+            : <div className={portal.customerNav} data-print="hide"><Link href="/clients">← 고객 목록</Link><Link href={`/clients/${client.id}/edit`}>고객 정보 수정</Link>{client.isExample && <b>예시 고객</b>}<span>{storageError ? "저장 확인 필요" : "이 브라우저에 자동 저장"}</span></div>}
           {storageError && <p className={portal.error} role="alert">{storageError}</p>}
           <Stepper active={active} go={setActive} />
 
