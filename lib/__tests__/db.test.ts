@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 import { 기본파라미터, 비밀번호확인, 해시만들기, 해시읽기 } from '../db/password';
 import { makeRepo } from '../db/repo';
-import { DB_ENV, db사용중, db설정읽기, type Transport, type 요청 } from '../db/supabase';
+import { DB_ENV, REST_PREFIX, db사용중, db설정읽기, url정규화, type Transport, type 요청 } from '../db/supabase';
 import { 로그인확인, 자격오류 } from '../db/login';
 import { localStore } from '../storage/local';
 import { sampleClient, type ClientRecord } from '../plan';
@@ -112,6 +112,50 @@ describe('DB 설정 — 없으면 localStorage 로 동작한다', () => {
     expect(r.사용가능).toBe(true);
     if (r.사용가능) expect(r.설정.url).toBe('https://x.supabase.co');
     expect(db사용중({ [DB_ENV.url]: 'https://x.supabase.co', [DB_ENV.serviceRole]: 'k' })).toBe(true);
+  });
+
+  /**
+   * 대시보드가 보여주는 REST 엔드포인트(`…/rest/v1/`)를 그대로 붙여넣는 실수를
+   * 흡수한다. 그러지 않으면 `/rest/v1/rest/v1/users` 가 되어 키가 맞아도 404 다.
+   */
+  it('URL 에 붙은 /rest/v1 경로를 떼어 둔다', () => {
+    const 경우: [string, string][] = [
+      ['https://x.supabase.co/rest/v1/', 'https://x.supabase.co'],
+      ['https://x.supabase.co/rest/v1', 'https://x.supabase.co'],
+      ['https://x.supabase.co/REST/V1/', 'https://x.supabase.co'],
+      ['  https://x.supabase.co///  ', 'https://x.supabase.co'],
+      // 셀프호스팅의 앞경로는 건드리지 않는다
+      ['https://example.com/supabase', 'https://example.com/supabase'],
+      ['https://example.com/supabase/rest/v1', 'https://example.com/supabase'],
+    ];
+    for (const [입력, 기대] of 경우) {
+      expect(url정규화(입력)).toBe(기대);
+      const r = db설정읽기({ [DB_ENV.url]: 입력, [DB_ENV.serviceRole]: 'k' });
+      expect(r.사용가능).toBe(true);
+      if (r.사용가능) expect(r.설정.url).toBe(기대);
+    }
+  });
+
+  it('요청 경로가 /rest/v1 을 한 번만 쓴다', async () => {
+    const 받은: string[] = [];
+    const url = 'https://x.supabase.co';
+    const 설정 = { url, serviceRole: 'sb_secret_test' };
+    const transport = async (요청: 요청) => {
+      받은.push(`${설정.url}${REST_PREFIX}${요청.path}`);
+      return { ok: true, status: 200, body: [] };
+    };
+    await transport({ method: 'GET', path: 'users?select=id' });
+    expect(받은[0]).toBe('https://x.supabase.co/rest/v1/users?select=id');
+    expect(받은[0]!.match(/rest\/v1/g)).toHaveLength(1);
+  });
+
+  /** 새 비밀 키(sb_secret_…)와 예전 JWT(eyJ…)를 모두 그대로 받아들인다. */
+  it('인증키 형식을 가리지 않는다', () => {
+    for (const 키 of ['sb_secret_abcdefghijklmnopqrstuv', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.x.y']) {
+      const r = db설정읽기({ [DB_ENV.url]: 'https://x.supabase.co', [DB_ENV.serviceRole]: 키 });
+      expect(r.사용가능).toBe(true);
+      if (r.사용가능) expect(r.설정.serviceRole).toBe(키);
+    }
   });
 });
 

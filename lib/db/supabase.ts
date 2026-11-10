@@ -23,13 +23,36 @@ export type DB상태 =
   | { 사용가능: false; 사유: string };
 
 /**
+ * Project URL 정규화.
+ *
+ * Supabase 대시보드는 **두 가지 주소**를 보여준다 — Project URL
+ * (`https://<ref>.supabase.co`)과 REST 엔드포인트
+ * (`https://<ref>.supabase.co/rest/v1/`). 뒤쪽을 그대로 넣으면 이 코드가
+ * `REST_PREFIX` 를 다시 붙여 `/rest/v1/rest/v1/users` 가 되고, 키가 맞아도
+ * **404** 가 돌아온다. 흔한 붙여넣기 실수라서 여기서 잘라낸다.
+ *
+ * 끝의 슬래시와 `/rest/v1` 만 떼고, 그 밖의 경로는 건드리지 않는다 —
+ * 셀프호스팅에서 `https://example.com/supabase` 처럼 앞경로를 쓸 수 있다.
+ */
+export function url정규화(raw: string): string {
+  let url = raw.trim();
+  while (url.endsWith('/')) url = url.slice(0, -1);
+  if (url.toLowerCase().endsWith('/rest/v1')) url = url.slice(0, -'/rest/v1'.length);
+  while (url.endsWith('/')) url = url.slice(0, -1);
+  return url;
+}
+
+/**
  * 환경변수에서 DB 설정을 읽는다.
  *
  * 둘 중 하나라도 없으면 **DB 를 쓰지 않는다** — 앱은 기존 `localStorage` 로
  * 동작한다. 이것이 「설정되면 켜지는」 방식의 전제다.
+ *
+ * 인증키는 형식을 가리지 않는다 — 예전 JWT(`eyJ…`)와 새 비밀 키(`sb_secret_…`)
+ * 모두 `apikey` + `Authorization: Bearer` 헤더로 그대로 보낸다.
  */
 export function db설정읽기(env: Record<string, string | undefined> = process.env): DB상태 {
-  const url = (env[DB_ENV.url] ?? '').trim().replace(/\/+$/, '');
+  const url = url정규화(env[DB_ENV.url] ?? '');
   const key = (env[DB_ENV.serviceRole] ?? '').trim();
   if (url === '' || key === '') {
     return {
