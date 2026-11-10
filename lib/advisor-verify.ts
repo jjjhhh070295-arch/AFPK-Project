@@ -32,7 +32,14 @@ export type 허용집합 = {
   상수: Set<string>;
 };
 
-const 정규화 = (v: string) => v.replace(/\s/g, '');
+/**
+ * 비교용 정규화 — **공백과 쉼표를 뗀다.**
+ *
+ * 쉼표를 떼는 이유: 컨텍스트에서 펼친 표기는 `102,828`(toLocaleString)이고 답변은
+ * `102,828원`처럼 쓴다. 쉼표 유무까지 따지면 같은 값이 다른 문자열이 되어 멀쩡한
+ * 답변을 폐기한다.
+ */
+const 정규화 = (v: string) => v.replace(/[\s,]/g, '');
 
 /** 금액 하나를 우리가 쓰는 모든 표기로 펼친다. */
 function 금액표기들(값: number): string[] {
@@ -40,6 +47,10 @@ function 금액표기들(값: number): string[] {
   const out = [
     String(정수),
     정수.toLocaleString('ko-KR'),
+    // **원 단위 그대로 쓴 표기** — 답변이 가장 많이 쓰는 모양이다 (`102,828원`).
+    // 이게 없으면 컨텍스트에 있는 값인데도 폐기됐다.
+    `${정수}원`,
+    `${정수.toLocaleString('ko-KR')}원`,
     formatKRW(값),
     formatMan(값),
     formatMan(값, 0),
