@@ -20,7 +20,7 @@
  */
 
 import { 출생연도들, type PersonaInput } from "./data/persona";
-import { formatEok, formatKRW, formatMan, formatPct } from "./format";
+import { formatEok, formatKRW, formatMan, formatPct, 와과이어붙이기, 조사 } from "./format";
 import { 현금흐름 } from "./calc/cashflow";
 import { 주거조달 } from "./calc/housing";
 import { 결혼시점자기자금 } from "./calc/equity";
@@ -171,7 +171,8 @@ export const 사전질문: AdvisorQuestion[] = [
         본문: [
           `고른 ${selected}안은 ${s.최저연도}년이 가장 빠듯합니다. 그해 월 여유가 ${formatMan(s.최저월여유)}으로 내려갑니다.`,
           원인.length > 0
-            ? `${원인.join("과 ")}이 겹치는 시기입니다.${무자녀안내 ? ` ${무자녀안내}` : ""}`
+            // 조사를 받침에 맞춰 고른다 — 「양육비이 겹치는」 같은 문장이 나오지 않게.
+            ? `${조사(와과이어붙이기(원인), "이", "가")} 겹치는 시기입니다.${무자녀안내 ? ` ${무자녀안내}` : ""}`
             : `${무자녀안내 ?? ""}특정 사건보다 생활비와 주거비 상승이 함께 누적된 결과입니다.`.trim(),
           s.최종누적여유 < 0
             ? `10년 뒤 누적 여유는 ${formatKRW(s.최종누적여유)}으로, 비상자금을 포함해도 마이너스입니다.`
