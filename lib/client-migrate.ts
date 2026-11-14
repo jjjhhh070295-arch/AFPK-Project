@@ -38,7 +38,7 @@
  */
 
 import { ensureAllocation } from './allocation/allocation';
-import { sampleClient, SCHEMA_VERSION, type ClientRecord, type PlanSettings } from './plan';
+import { sampleClient, SCHEMA_VERSION, 입력만들기, type ClientRecord, type PlanSettings } from './plan';
 import { householdFromPersona } from './household/project';
 import type { HouseholdPlanInput } from './household/types';
 import { validateInput } from './client-fields';
@@ -254,20 +254,34 @@ export function normalizeClient(raw: unknown, legacyChecklist?: Record<string, b
     : base.checklist;
 
   // 빠진 엔진 입력 칸을 기본값으로 채운다 — 옛 자료가 버려지지 않게.
-  const input = 입력채우기(base.input)!;
+  const 채운입력 = 입력채우기(base.input)!;
   const initialInput = 입력채우기(base.initialInput)!;
+  const household = 가구채우기({ ...base, input: 채운입력 });
+  const goals = ensureGoalCatalog(storedGoals);
+
+  /**
+   * 엔진 입력은 **가구 모델에서 파생된 값**이다 (로드맵 6쪽: 하나의 입력, 하나의 결과).
+   *
+   * 저장된 `input` 이 가구 모델·목표와 어긋나면 **가구 모델을 따른다.** 그러지 않으면
+   * 어긋난 레코드가 들어왔을 때 화면이 옛 `input` 의 숫자를 계속 보여 준다 —
+   * 로컬에서 솔로로 바꾼 가구가 부부 수치로 계산되는 것을 확인하고 고쳤다.
+   *
+   * 투영은 무손실이므로(`엔진보정`) 정상 레코드에서는 이 재파생이 값을 바꾸지 않는다.
+   * `initialInput`(등록 시 스냅샷)은 역사 기록이라 다시 만들지 않는다.
+   */
+  const 파생 = 입력만들기(household, goals);
+  const input = 같은입력인가(채운입력, 파생) ? 채운입력 : 파생;
 
   return {
     ...base,
     input,
     initialInput,
+    household,
     checklist,
-    goals: ensureGoalCatalog(storedGoals),
+    goals,
     // 멱등이다 — 이미 있으면 그 값을 그대로 쓴다.
     allocation: ensureAllocation(base.allocation),
     schemaVersion: typeof base.schemaVersion === 'number' ? base.schemaVersion : SCHEMA_VERSION,
-    // 가구 모델이 없으면 기존 엔진 입력에서 구성원 1~2명으로 명시 변환한다.
-    household: 가구채우기(base),
     // 상담일은 수정일로 채우지 않는다. 기록이 없으면 미입력(null)이다.
     lastConsultedAt: base.lastConsultedAt ?? null,
     submissionCase: base.submissionCase === true,
@@ -282,6 +296,11 @@ export function 가구채우기(base: LegacyClientRecord): HouseholdPlanInput {
   if (가구모양인가(base.household)) return base.household;
   const input = 입력채우기(base.input) ?? defaultInput;
   return householdFromPersona(input, { 예시고객: base.isExample || base.id === EXAMPLE_CLIENT_ID });
+}
+
+/** 두 엔진 입력이 모든 칸에서 같은지 */
+export function 같은입력인가(a: PersonaInput, b: PersonaInput): boolean {
+  return (Object.keys(defaultInput) as (keyof PersonaInput)[]).every(k => a[k] === b[k]);
 }
 
 /** 저장된 가구 모델이 읽을 수 있는 모양인지 — 깨진 자료로 화면을 띄우지 않는다. */

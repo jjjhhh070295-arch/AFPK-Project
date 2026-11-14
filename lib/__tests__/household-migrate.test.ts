@@ -22,6 +22,7 @@ import {
   제출사례바꾸기,
   제출사례지정,
   입력채우기,
+  같은입력인가,
   type LegacyClientRecord,
 } from '../client-migrate';
 import { 현금흐름 } from '../calc/cashflow';
@@ -30,7 +31,7 @@ import { defaultSettings, sampleClient, 입력만들기, type ClientRecord } fro
 import { defaultInput } from '../data/persona';
 import { 기본배분설정 } from '../allocation/allocation';
 import { sampleGoals } from '../goals';
-import { personaFromHousehold } from '../household/project';
+import { householdFromPersona, personaFromHousehold } from '../household/project';
 import { 솔로인가 } from '../household/types';
 
 /** v3 고객 레코드 — 가구 모델·메타데이터가 없다. */
@@ -52,7 +53,9 @@ function v3고객(patch: Partial<LegacyClientRecord> = {}): unknown {
     checklist: { T2: true },
     informationChecks: { C03: true },
     allocation: 기본배분설정(),
-    goals: sampleGoals(defaultInput),
+    // 목표 금액과 입력값을 **일치**시킨다. v3 등록 폼도 저장 전에
+    // `applyGoalsToInput` 을 거쳤으므로 실제 자료는 늘 일치한다.
+    goals: sampleGoals({ ...defaultInput, 결혼비용: 62_000_000, 희망매매가: 900_000_000 }),
     ...patch,
   };
 }
@@ -263,5 +266,65 @@ describe('새 칸이 없는 옛 자료를 버리지 않는다', () => {
     const c = r.clients[0]!;
     expect(현금흐름(c.input).시나리오.반전세.첫해월여유).toBe(1495996.3455203753);
     expect(결혼시점자기자금(c.input).합계).toBe(117455229.29949683);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 엔진 입력은 가구 모델에서 파생된다
+// ---------------------------------------------------------------------------
+
+describe('입력이 가구 모델과 어긋나면 가구 모델을 따른다', () => {
+  /**
+   * 로컬에서 확인한 문제: `household` 를 솔로로 바꿔 저장했는데 `input` 이 옛 부부
+   * 값이면, 화면이 **옛 부부 수치로 계산**했다. 엔진 입력은 파생값이므로 가구 모델을
+   * 따라야 한다.
+   */
+  it('솔로로 바꾼 가구는 솔로로 계산된다', () => {
+    const 기본 = sampleClient();
+    const 솔로household = {
+      ...기본.household,
+      householdType: 'single' as const,
+      maritalStatus: 'single' as const,
+      members: [
+        {
+          ...기본.household.members[0]!,
+          임금곡선: null,
+          교원상세: null,
+          은퇴나이: 65,
+          incomes: [{ ...기본.household.members[0]!.incomes[0]!, net: 3_200_000, gross: 3_800_000, period: '월' as const }],
+        },
+      ],
+      children: [],
+      marriage: null,
+      월생활비직접: 2_100_000,
+      엔진보정: undefined,
+    };
+    // input 은 **일부러** 옛 부부 값을 그대로 둔다
+    const 어긋난 = { ...기본, id: 'LP-2026-MISMATCH', household: 솔로household };
+    const r = migrateStored(serialize([어긋난]), null, null, null, null).clients[0]!;
+    expect(r.input.가구인원).toBe(1);
+    expect(r.input.월생활비).toBe(2_100_000);
+    expect(r.input.남편직접세후연액).toBe(3_200_000 * 12);
+    expect(r.input.남편은퇴나이).toBe(65);
+    // 등록 시 스냅샷은 역사 기록이라 다시 만들지 않는다
+    expect(r.initialInput).toEqual(기본.initialInput);
+  });
+
+  it('일치하는 레코드는 값이 바뀌지 않는다', () => {
+    const c = sampleClient();
+    const r = migrateStored(serialize([c]), null, null, null, null).clients[0]!;
+    expect(같은입력인가(r.input, c.input)).toBe(true);
+  });
+
+  it('가구 모델이 표현하지 못하는 칸도 왕복한다 (엔진보정)', () => {
+    // 남편비과세는 구성원·자산·목표 어디에도 자리가 없다
+    const 고친입력 = { ...defaultInput, 남편비과세: 1_200_000, 남편회사규모: '100-299인' };
+    const h = householdFromPersona(고친입력);
+    expect(h.엔진보정).toBeDefined();
+    expect(personaFromHousehold(h).남편비과세).toBe(1_200_000);
+    // 왕복이 무손실이다
+    for (const key of Object.keys(defaultInput) as (keyof typeof defaultInput)[]) {
+      expect(personaFromHousehold(h)[key], key).toEqual(고친입력[key]);
+    }
   });
 });

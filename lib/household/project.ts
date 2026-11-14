@@ -140,7 +140,7 @@ export function householdFromPersona(p: PersonaInput, opts: { 예시고객?: boo
     assets.push(asset('a5', '교직원공제회', '공제회', p.아내공제회, 'm2', false));
   }
 
-  return {
+  const 가구: HouseholdPlanInput = {
     schemaVersion: 4,
     householdType: 부부 ? 'couple' : 'single',
     // 기존 모델은 결혼 예정 부부다. 결혼까지 개월이 0 이면 이미 혼인한 상태로 본다.
@@ -186,6 +186,14 @@ export function householdFromPersona(p: PersonaInput, opts: { 예시고객?: boo
     priceReferenceYear: profile.priceReferenceYear,
     sourceVersions: { ...profile.sourceVersions, ...(opts.예시고객 ? { 사례: '가상 김OO 부부 (LP-2026-0004)' } : {}) },
   };
+
+  // 투영해 보고 되돌아오지 않는 칸을 `엔진보정` 에 담는다 → 왕복이 무손실이 된다.
+  const 되돌림 = personaFromHousehold(가구);
+  const 보정: Record<string, unknown> = {};
+  for (const key of Object.keys(defaultInput) as (keyof PersonaInput)[]) {
+    if (되돌림[key] !== p[key]) 보정[key] = p[key];
+  }
+  return Object.keys(보정).length > 0 ? { ...가구, 엔진보정: 보정 } : 가구;
 }
 
 // ---------------------------------------------------------------------------
@@ -287,8 +295,15 @@ export function personaFromHousehold(h: HouseholdPlanInput): PersonaInput {
     반전세보증금: 수(h.housing.반전세보증금, defaultInput.반전세보증금),
   };
 
-  // 공통 가정은 마지막에 프로필이 덮어쓴다 (E5).
-  return 프로필적용(base, profile);
+  // 가구 모델이 표현하지 못하는 사용자 값을 되살린다 (무손실 투영).
+  const 보정 = h.엔진보정 ?? {};
+  const 보정적용 = { ...base } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(보정)) {
+    if (k in defaultInput) 보정적용[k] = v;
+  }
+
+  // 공통 가정은 마지막에 프로필이 덮어쓴다 (E5) — 보정보다 프로필이 이긴다.
+  return 프로필적용(보정적용 as PersonaInput, profile);
 }
 
 /** 기준일에 개월을 더한 연·월 */
