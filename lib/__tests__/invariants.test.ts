@@ -258,7 +258,10 @@ describe('불변 조건 5 — 조회 실패·취소 거래·동명 단지·표�
     const 판정 = 응답오류판정(인증실패, false, 403);
     expect(판정?.kind).toBe('portal');
     if (판정?.kind === 'portal') {
-      expect(포털오류메시지(판정.코드, 판정.원문)).toMatch(/인증|키/);
+      // 화면 문구는 고객 말로 적는다 — 「인증키」 같은 개발자용 표현을 쓰지 않는다
+      const 문구 = 포털오류메시지(판정.코드, 판정.원문);
+      expect(문구).toContain('조회 설정');
+      expect(문구).not.toMatch(/인증\s?키|환경\s?변수/);
     }
   });
 

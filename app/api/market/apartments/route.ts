@@ -110,7 +110,9 @@ export async function GET(request: NextRequest) {
       return 오류(
         503,
         '단지명 검색 설정이 아직 끝나지 않았습니다.',
-        '공공데이터포털에서 아파트 매매 실거래가 API 활용신청 후 MOLIT_REAL_ESTATE_API_KEY 환경변수를 등록해 주세요. 단지명은 직접 입력할 수 있습니다.',
+        // 어떤 설정이 필요한지는 docs/VERIFICATION.md 10.3 과 .env.example 에 있다.
+        // 화면에는 고객이 할 수 있는 일만 적는다.
+        '단지명은 직접 입력해도 조회할 수 있습니다. 설정은 관리자에게 문의해 주세요.',
       );
     }
     const 색인 = 단지색인(거래목록파싱(fixtureXml()));

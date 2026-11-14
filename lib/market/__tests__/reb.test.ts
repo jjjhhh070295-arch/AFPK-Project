@@ -67,8 +67,10 @@ describe('지수 설정 읽기', () => {
     const r = 지수설정읽기({});
     expect(r.사용가능).toBe(false);
     if (!r.사용가능) {
-      expect(r.사유).toContain(REB_ENV.인증키);
-      expect(r.사유).toContain('인증키');
+      // 화면에 보이는 사유다 — 설정 이름을 쓰지 않고 무엇이 되는지 알려준다
+      expect(r.사유).not.toContain(REB_ENV.인증키);
+      expect(r.사유).not.toMatch(/인증\s?키|환경\s?변수/);
+      expect(r.사유).toContain('실거래 원값');
     }
   });
 

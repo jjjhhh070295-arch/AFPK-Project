@@ -415,12 +415,10 @@ export default function HousingLookup({ goal, onApply, onDetail }: Props) {
         />
       </label>
 
+      {/* 개발 정보(어느 API 가 필요하고 왜 못 쓰는지)는 docs/VERIFICATION.md 19.9 에 있다.
+          화면에는 고객이 할 수 있는 일만 적는다. 다른 보조 문구와 같은 크기·색을 쓴다. */}
       {!/^\d{5}$/.test(쓸코드) && (
-        <p className={g.muted}>
-          단지명만으로 전국을 찾는 기능은 아직 없습니다 — 쓰고 있는 공공데이터 인증키로는 공동주택 단지 목록 API 를 부를 수
-          없습니다(별도 활용신청 필요, `docs/VERIFICATION.md` 19.9). 지역을 먼저 고르면 그 지역의 최근 거래에서 단지명을
-          찾아 드립니다.
-        </p>
+        <p className={g.sourceNote}>먼저 지역(시·군·구)을 선택하면 단지명을 검색할 수 있어요.</p>
       )}
       {자동완성.kind === 'loading' && <p className={g.muted}>단지명을 찾는 중…</p>}
       {자동완성.kind === 'error' && (

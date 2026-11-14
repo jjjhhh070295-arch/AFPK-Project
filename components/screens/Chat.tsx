@@ -96,8 +96,8 @@ export default function Chat() {
           <span className={s.badge}>계산 결과 기반 · {질문들.length}문항</span>
         </Heading>
         <p className={s.note} style={{ marginBottom: 16 }}>
-          답변 수치는 모두 이 고객의 계산 결과(`{plan.inputVersion}`)에서 가져옵니다. 화면·리포트와 같은 값입니다. 이 목록은
-          실제 AI 모델을 호출하지 않습니다.
+          답변 수치는 모두 이 고객의 계산 결과에서 가져옵니다 — 다른 화면과 리포트에 나오는 값과 같습니다. 이 목록은 실제
+          AI 모델을 호출하지 않습니다.
         </p>
 
         <div className={s.chips} style={{ marginBottom: 18 }}>

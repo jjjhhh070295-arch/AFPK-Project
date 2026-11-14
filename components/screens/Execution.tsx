@@ -129,7 +129,7 @@ export default function Execution() {
         )}
         <p className={s.note}>
           완료 표시는 이 브라우저에만 저장됩니다
-          <InfoTip label="localStorage 를 쓰며, 저장이 막힌 환경에서는 표시만 사라지고 화면은 그대로 동작합니다." />
+          <InfoTip label="체크 상태는 이 브라우저에 저장됩니다. 저장이 막혀 있으면 체크 표시만 남지 않고 화면은 그대로 쓸 수 있어요." />
         </p>
       </section>
 

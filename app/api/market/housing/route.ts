@@ -183,7 +183,8 @@ async function 분류가져오기(
         ok: false,
         사유:
           `가격지수 응답에 지역이 ${분류들.length}개만 와서 시점 보정을 생략했습니다. ` +
-          `인증키가 서버에 전달되지 않아 샘플 응답을 받은 것으로 보입니다 — ${REB_ENV.인증키} 환경변수를 확인해 주세요.`,
+          // 샘플 응답(분류 20건 미만)은 서버 설정 문제다 — 상세는 docs/VERIFICATION.md 10.5.
+          '시점 보정 자료를 받지 못해 보정을 생략했습니다. 실거래 원값으로 보여 드립니다.',
       };
     }
     // 분류는 충분히 왔는데 그 지역이 없다 → 통계표가 그 지역을 담지 않는다.
@@ -254,7 +255,8 @@ export async function GET(request: NextRequest) {
       return 오류(
         503,
         '실거래가 조회 설정이 아직 끝나지 않았습니다.',
-        '공공데이터포털에서 아파트 매매 실거래가 API 활용신청 후 MOLIT_REAL_ESTATE_API_KEY 환경변수를 등록해 주세요.',
+        // 필요한 설정은 docs/VERIFICATION.md 10.3 과 .env.example 에 적어 두었다.
+        '금액을 직접 입력하면 설계를 이어갈 수 있습니다. 조회 설정은 관리자에게 문의해 주세요.',
       );
     }
     const 거래들 = 거래목록파싱(fixtureXml());
@@ -307,7 +309,7 @@ export async function GET(request: NextRequest) {
     }
     if (e instanceof PortalError) return 오류(502, 포털오류메시지(e.코드, e.원문), 수동안내());
     if (e instanceof Error && e.name === 'AbortError') {
-      return 오류(504, '공공데이터포털 응답이 늦어 조회를 멈췄습니다. 조회 기간을 줄이고 다시 시도해 주세요.', 수동안내());
+      return 오류(504, '실거래가 조회 응답이 늦어 멈췄습니다. 조회 기간을 줄이고 다시 시도해 주세요.', 수동안내());
     }
     return 오류(502, '실거래가를 불러오지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.', 수동안내());
   }

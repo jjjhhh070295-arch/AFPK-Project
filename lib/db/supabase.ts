@@ -57,7 +57,8 @@ export function db설정읽기(env: Record<string, string | undefined> = process
   if (url === '' || key === '') {
     return {
       사용가능: false,
-      사유: `${DB_ENV.url}·${DB_ENV.serviceRole} 환경변수가 없어 고객 자료를 이 브라우저(localStorage)에 저장합니다.`,
+      // 어떤 환경변수가 필요한지는 .env.example 과 supabase/README.md 에 있다.
+      사유: '고객 자료를 이 브라우저에 저장합니다. 계정에 저장하려면 관리자에게 문의해 주세요.',
     };
   }
   return { 사용가능: true, 설정: { url, serviceRole: key } };
