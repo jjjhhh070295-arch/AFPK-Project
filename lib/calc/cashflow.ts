@@ -51,16 +51,34 @@ export function 자녀지원금(p: PersonaInput, 연도: number): number {
   return 자녀목록(p).reduce((합, 자녀) => 합 + 부모급여(자녀.출생, 자녀.첫만남) + 아동수당(자녀.출생), 0);
 }
 
-/** 행 19 — 생활비 (물가 2% 복리, 시작 연도 기준) */
+/**
+ * 행 19 — 생활비 (물가 2% 복리, 시작 연도 기준).
+ *
+ * 금액은 `입력.월생활비` 다. 기본값은 「생활비」 시트의 2인 합계(3,590,000원)이고,
+ * 가구마다 다르면 등록·수정 폼에서 바꾼다 — 공통 표를 강제하지 않는다.
+ */
 export function 연생활비(p: PersonaInput, 연도: number): number {
-  return 생활비합계 * 12 * Math.pow(1 + p.물가상승률, 연도 - p.시작연도);
+  const 월 = Number.isFinite(p.월생활비) ? p.월생활비 : 생활비합계;
+  return 월 * 12 * Math.pow(1 + p.물가상승률, 연도 - p.시작연도);
 }
 
-/** 행 20 — 자녀 양육비 (2023년 기준값에 물가 2%, 출생 연도는 월할) */
+/**
+ * 행 20 — 자녀 양육비 (2023년 기준값에 물가 2%, 출생 연도는 월할).
+ *
+ * `양육비적용종료나이` 를 넘긴 자녀의 비용은 0 이다(기본 만 18세 = 독립 전까지).
+ * 옛 동작은 종료 나이가 없어서 만 6세 금액이 **무기한** 반복됐다 — 노후 적립 구간
+ * (2037~은퇴)까지 60세 자녀의 양육비를 내는 모양이었다. `null` 로 두면 그 옛
+ * 동작이고, 엑셀 대조 테스트만 그 값을 명시해서 쓴다.
+ *
+ * 만 7세 이후 금액은 자료(0~6세) 밖이라 6세 금액을 유지한 **가정**이다 —
+ * `양육비가정구간` 이 그 연도를 돌려주고 화면이 「가정」으로 표시한다.
+ */
 export function 연양육비(p: PersonaInput, 연도: number): number {
+  const 종료 = p.양육비적용종료나이;
   const one = (출생: number) => {
     const age = 연도 - 출생;
     if (age < 0) return 0;
+    if (종료 !== null && 종료 !== undefined && age > 종료) return 0;
     const 행 = 월양육비[Math.min(age, 6)];
     if (!행) throw new Error(`양육비 표에 만 ${age}세 값이 없습니다`);
     const 월액 = 행.금액;
@@ -68,6 +86,22 @@ export function 연양육비(p: PersonaInput, 연도: number): number {
     return 월액 * 12 * Math.pow(1 + p.물가상승률, 연도 - 양육비기준연도) * 월할;
   };
   return 출생연도들(p).reduce((합, 출생) => 합 + one(출생), 0);
+}
+
+/**
+ * 자료 범위(만 0~6세) 를 넘겨 **6세 금액을 유지한 가정**으로 계산한 연도와 나이.
+ * 화면·리포트에 「만 7세 이후 양육비는 6세 금액 유지 가정」으로 표시하는 데 쓴다.
+ */
+export function 양육비가정구간(p: PersonaInput): { 연도: number; 나이: number }[] {
+  const 종료 = p.양육비적용종료나이;
+  const out: { 연도: number; 나이: number }[] = [];
+  for (const 연도 of 연도목록(p)) {
+    for (const 출생 of 출생연도들(p)) {
+      const age = 연도 - 출생;
+      if (age > 6 && (종료 === null || 종료 === undefined || age <= 종료)) out.push({ 연도, 나이: age });
+    }
+  }
+  return out;
 }
 
 export type 공통연도 = {

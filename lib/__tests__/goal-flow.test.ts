@@ -11,7 +11,8 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_PASSWORD, DEMO_USERNAME } from '../auth';
 import { 기본배분설정 } from '../allocation/allocation';
 import { defaultInput, type PersonaInput } from '../data/persona';
-import { defaultSettings, sampleClient, type ClientRecord } from '../plan';
+import { defaultSettings, sampleClient, 새고객만들기, type ClientRecord } from '../plan';
+import { householdFromPersona } from '../household/project';
 import { validateInput } from '../client-fields';
 import { migrateStored, serialize } from '../client-migrate';
 import {
@@ -35,23 +36,16 @@ function 신규고객저장(name: string, goals: FinancialGoal[], draft: Persona
   const issue = validateInput(input);
   if (issue) return { 오류: issue };
   const now = '2026-11-09T02:00:00.000Z';
-  return {
-    레코드: {
-      id: 'LP-2026-abcd1234',
-      name,
-      notes: '',
-      isExample: false,
-      createdAt: now,
-      updatedAt: now,
-      allocation: 기본배분설정(),
-      input,
-      initialInput: { ...input },
-      settings: defaultSettings(),
-      checklist: {},
-      informationChecks: {},
-      goals,
-    },
-  };
+  // 등록 화면과 같은 순서: 가구 모델 → 목표 → 엔진 입력 투영.
+  const 레코드 = 새고객만들기({
+    id: 'LP-2026-abcd1234',
+    name,
+    household: householdFromPersona(draft),
+    goals,
+    now,
+  });
+  // 이 테스트는 목표 → 입력 동기화만 보므로 투영 전 입력값을 그대로 쓴다.
+  return { 레코드: { ...레코드, input, initialInput: { ...input } } };
 }
 
 function 목표고르기(goals: FinancialGoal[], types: FinancialGoal['type'][]): FinancialGoal[] {
@@ -160,7 +154,7 @@ describe('새로고침 후 유지', () => {
     expect('레코드' in 저장).toBe(true);
     if (!('레코드' in 저장)) return;
 
-    const 다시 = migrateStored(serialize([저장.레코드]), null, null, null);
+    const 다시 = migrateStored(serialize([저장.레코드]), null, null, null, null);
     expect(다시.clients).toHaveLength(1);
     const c = 다시.clients[0]!;
     expect(c.goals).toEqual(저장.레코드.goals);
@@ -177,7 +171,7 @@ describe('새로고침 후 유지', () => {
     expect('레코드' in a && '레코드' in b).toBe(true);
     if (!('레코드' in a) || !('레코드' in b)) return;
     const 저장 = serialize([sampleClient(), a.레코드, { ...b.레코드, id: 'LP-2026-zzzz9999' }]);
-    const 다시 = migrateStored(저장, null, null, null);
+    const 다시 = migrateStored(저장, null, null, null, null);
     expect(다시.clients).toHaveLength(3);
     expect(selectedGoals(다시.clients[1]!.goals).map(g => g.type)).toEqual(['marriage']);
     expect(selectedGoals(다시.clients[2]!.goals).map(g => g.type).sort()).toEqual(['housing', 'retirement']);

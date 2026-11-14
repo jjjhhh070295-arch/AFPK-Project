@@ -3,3 +3,20 @@
 @media(max-width:700px){.header{height:74px}.header>div{padding:0 20px}.brand b{font-size:15px}.brand>span{width:30px;height:30px;font-size:24px}.header nav{gap:14px;font-size:11px}.header nav .primary,.header nav .secondary{font-size:11px;padding:9px 12px}.accountName{display:none}.home{padding:0 22px}.hero{grid-template-columns:1fr;padding:42px 0;gap:35px}.hero h1{font-size:43px;letter-spacing:-2px}.heroCopy>p{font-size:13px}.heroActions{margin:27px 0}.heroActions .primary{font-size:12px;padding:13px 17px}.heroActions .textLink{font-size:11px}.heroVisual{min-height:380px}.planIllustration{padding:22px}.planIllustration h2{font-size:22px}.floatingNote{bottom:45px;right:10px;padding:12px}.heroFoot{display:none}.journey{grid-template-columns:1fr;gap:20px;padding:35px 0 45px}.journey h2{font-size:27px}.journey p{font-size:12px}.homeCta{padding:25px;align-items:flex-start;flex-direction:column;margin-bottom:30px}.homeCta h2{font-size:21px;line-height:1.6}.homeCta p{line-height:1.9}.siteFooter{margin:0 22px;flex-wrap:wrap;font-size:9px}.siteFooter>span:last-child{width:100%}.loginPage{display:block;margin:35px auto;padding:0 20px;max-width:470px}.loginIntro{display:none}.loginCard{padding:27px 23px}.page{padding:30px 20px 50px}.pageTitle{align-items:flex-start;flex-direction:column;gap:14px}.pageTitle h1{font-size:29px}.summaryStrip>div{padding:0 15px}.summaryStrip strong{font-size:22px}.summaryStrip span{font-size:10px}.summaryStrip small{font-size:9px}.listToolbar{padding:18px;gap:15px;align-items:flex-start;flex-direction:column}.search{max-width:none}.clientRow{padding:20px 18px;grid-template-columns:1fr;gap:18px}.clientMeta{display:none}.rowLinks{justify-content:flex-end}.formLayout{display:block}.formAside{display:none}.formSection{padding:23px 18px}.fieldGrid{grid-template-columns:1fr;gap:20px}.formActions{flex-wrap:wrap}.formActions .primary{font-size:12px}.customerNav>span{width:100%;margin-left:0}.pageTitle p{font-size:12px}}
 .header nav>a,.header nav button{white-space:nowrap}.brand{flex-shrink:0}
 @media(max-width:360px){.header>div{padding:0 12px;gap:10px}.header nav{gap:10px}.brand b{font-size:13px}.brand>span{width:27px;height:27px}.header nav .primary,.header nav .secondary{padding:8px;font-size:10px;gap:6px}.brand small{font-size:8px}}
+
+/* --- 가구 입력 폼 (HouseholdForm) --- */
+.subCard{border:1px solid #e4ebf4;border-radius:10px;padding:22px;margin-bottom:18px;background:#fcfdff}
+.subCard h3{font-size:14px;font-weight:600;color:#23456f;margin-bottom:16px}
+.subHead{font-size:12px;font-weight:600;color:#5b7598;margin-bottom:12px;letter-spacing:.3px}
+.rowCard{border:1px solid #e9eef6;border-radius:9px;padding:18px;margin-bottom:14px;background:#fff}
+.rowFoot{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:11px;color:#7086a5}
+.rowFoot>button{margin-left:auto}
+.checkRow{display:flex;gap:8px;align-items:center;font-size:11px;color:#5f7593;font-weight:500}
+.checkRow input{width:15px;height:15px;accent-color:#3269ed}
+.scrollTableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.assumptionTable{width:100%;border-collapse:collapse;font-size:11px;min-width:520px}
+.assumptionTable th,.assumptionTable td{text-align:left;padding:9px 10px;border-bottom:1px solid #edf1f7;vertical-align:top}
+.assumptionTable th{color:#6b80a0;font-weight:600;background:#f8fafd;white-space:nowrap}
+.assumptionTable td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}
+.fieldLabel small[data-error]{color:#b33c3c}
+@media(max-width:700px){.subCard{padding:16px}.rowCard{padding:14px}.rowFoot>button{margin-left:0}}

@@ -4,13 +4,19 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { defaultInput } from "../../data/persona";
+import { defaultInput, type PersonaInput } from "../../data/persona";
 import { 결혼시점자기자금 } from "../equity";
 import { 남편세후, 아내세후, 아내세전정상, 남편세전 } from "../income";
 import { 주거조달 } from "../housing";
 import { 현금흐름, 연생활비, 연양육비 } from "../cashflow";
 
-const p = defaultInput;
+/**
+ * **레거시 동일조건.** 2026-11 일반화에서 양육비 적용 기간을 자료 범위(만 0~6세)로
+ * 끊었다. 엑셀 v4 는 만 6세 금액을 7세 이후에도 반복하므로, 엑셀과 대조하는 이 파일만
+ * 옛 동작(`양육비적용종료나이: null`)을 명시해서 쓴다. 다른 손잡이는 기본값이 곧
+ * 레거시 동작이다 — docs/CHANGE-LOG-generalization.md 0단계 참고.
+ */
+const p: PersonaInput = { ...defaultInput, 양육비적용종료나이: null };
 const 원 = 10_000; // ±1만 원
 
 function 근사(실제: number, 기대: number, 오차 = 원) {
