@@ -17,7 +17,9 @@ import {
   연금목표계산,
   월예산계산,
   주택목표계산,
+  지속가능월배분,
 } from '../allocation/budget';
+import { 현금흐름 } from '../calc/cashflow';
 import { defaultInput, type PersonaInput } from '../data/persona';
 
 const 오늘 = new Date('2026-11-09T00:00:00+09:00');
@@ -304,9 +306,21 @@ describe('시점 읽기·개월 수', () => {
 describe('월 배분 가능액', () => {
   it('고른 주거안의 월 여유를 재원으로 본다 — 같은 돈을 두 번 빼지 않는다', () => {
     const r = 월예산계산(defaultInput, '반전세');
-    // 반전세 첫해 월 여유 1,495,996원
-    expect(r.배분가능액).toBe(1_495_996);
+    // 첫해 월 여유는 1,495,996원이지만 **배분 기준은 10년 지속 가능액**이다.
+    // 2029·2031년 적자를 흑자 연도의 여유로 메우고도 매달 유지할 수 있는 금액.
+    expect(r.첫해월여유).toBe(1_495_996);
+    expect(r.최저월여유).toBe(-624_919);
+    expect(r.배분가능액).toBe(798_106);
+    expect(r.배분가능액).toBeLessThan(r.첫해월여유);
+    expect(r.제약연도).toBe(2033);
     expect(r.세후월소득).toBeGreaterThan(r.월주거비);
+  });
+
+  it('첫해 여유를 그대로 쓰지 않는다 — 적자 연도에 유지할 수 없는 배분을 만들지 않는다', () => {
+    const r = 월예산계산(defaultInput, '반전세');
+    // 10년 누적 여유(비상자금 포함)를 120개월로 나눈 값보다 크지 않다
+    const 평균한도 = (defaultInput.비상자금 + 현금흐름(defaultInput).시나리오.반전세.최종누적여유) / 120;
+    expect(r.배분가능액).toBeLessThanOrEqual(Math.round(평균한도) + 1);
   });
 
   it('주거안마다 재원이 다르다', () => {
@@ -330,7 +344,52 @@ describe('월 배분 가능액', () => {
   });
 
   it('기준을 명시한다', () => {
-    expect(월예산계산(defaultInput, '반전세').기준).toBe('결혼 첫해 · 원/월');
+    expect(월예산계산(defaultInput, '반전세').기준).toBe('10년 지속 가능 · 원/월');
+  });
+});
+
+describe('지속 가능한 월 배분액', () => {
+  it('매달 그 금액을 빼도 누적 잔액이 0 아래로 내려가지 않는다', () => {
+    const 시나리오 = 현금흐름(defaultInput).시나리오.반전세;
+    const r = 지속가능월배분(시나리오, defaultInput.비상자금);
+    let 누적 = defaultInput.비상자금;
+    for (const 행 of 시나리오.연도별) {
+      누적 += 행.연여유 - r.월액 * 12;
+      expect(누적, `${행.연도}년 누적 잔액`).toBeGreaterThanOrEqual(-1);
+    }
+  });
+
+  it('1원이라도 더 빼면 어딘가에서 음수가 된다 — 「최대」임을 확인한다', () => {
+    const 시나리오 = 현금흐름(defaultInput).시나리오.반전세;
+    const r = 지속가능월배분(시나리오, defaultInput.비상자금);
+    let 누적 = defaultInput.비상자금;
+    let 음수 = false;
+    for (const 행 of 시나리오.연도별) {
+      누적 += 행.연여유 - (r.월액 + 1_000) * 12;
+      if (누적 < 0) 음수 = true;
+    }
+    expect(음수).toBe(true);
+  });
+
+  it('흑자 연도의 여유로 적자 연도를 메우는 것은 허용한다', () => {
+    // 2029·2031년이 적자지만 지속 가능액이 0 보다 크다
+    const r = 지속가능월배분(현금흐름(defaultInput).시나리오.반전세, defaultInput.비상자금);
+    expect(r.월액).toBeGreaterThan(0);
+    expect(r.제약연도).toBe(2033);
+  });
+
+  it('처음부터 메울 수 없으면 0 이다 — 적자 가구에 자동 저축을 만들지 않는다', () => {
+    const 적자시나리오 = { 연도별: [{ 연도: 2027, 연여유: -12_000_000 }, { 연도: 2028, 연여유: -6_000_000 }] };
+    expect(지속가능월배분(적자시나리오, 0).월액).toBe(0);
+    // 비상자금이 있어도 적자가 더 크면 0
+    expect(지속가능월배분(적자시나리오, 1_000_000).월액).toBe(0);
+  });
+
+  it('연도별 한도를 함께 돌려준다 — 어느 해 때문에 막혔는지 보인다', () => {
+    const r = 지속가능월배분(현금흐름(defaultInput).시나리오.반전세, defaultInput.비상자금);
+    expect(r.연도별한도).toHaveLength(10);
+    const 최저 = r.연도별한도.reduce((a, b) => (b.한도 < a.한도 ? b : a));
+    expect(최저.연도).toBe(r.제약연도);
   });
 });
 

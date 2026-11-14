@@ -6,7 +6,9 @@ import { defaultInput, type PersonaInput } from "../lib/data/persona";
 import { 결혼시점자기자금, type 자기자금 } from "../lib/calc/equity";
 import { 주거조달, type ScenarioKey, type 조달 } from "../lib/calc/housing";
 import { 현금흐름, type 현금흐름결과 } from "../lib/calc/cashflow";
-import { calculatePlan, defaultSettings, type ClientRecord } from "../lib/plan";
+import { calculatePlan, defaultSettings, 입력만들기, type ClientRecord } from "../lib/plan";
+import { calculateHouseholdPlan, type PlanResult } from "../lib/household/plan-result";
+import { 가구반영 } from "../lib/household/sync";
 import {
   ensureAllocation,
   배분보기만들기,
@@ -34,6 +36,14 @@ import {
 
 export type PlanState = {
   client: ClientRecord;
+  /**
+   * **이 화면 묶음의 유일한 계산 결과** (로드맵 6쪽).
+   *
+   * 대시보드·상담·주거비교·실행·자산배분·리포트·FAQ·AI 가 모두 이 값을 읽는다.
+   * 아래의 `result`·`equity`·`housing`·`cashflow`·`배분` 은 전부 이 결과에서 꺼낸
+   * 것이다 — 화면이 각자 다시 계산하지 않는다.
+   */
+  plan: PlanResult;
   /**
    * 공개 예시 경로(`/demo`)처럼 저장하지 않는 화면인지.
    * 켜지면 변경은 메모리에만 남고, 로그인이 필요한 경로로 가는 링크를 숨긴다.
@@ -119,24 +129,45 @@ export function PlanProvider({ children, client, onUpdate, readOnly = false }: {
   onUpdate: (update: (client: ClientRecord) => ClientRecord) => void;
   readOnly?: boolean;
 }) {
-  const { input, settings } = client;
+  const { settings } = client;
   const { selected, 대환적용, 대환금리, 투자수익률, 노후충격, 생활수준, 생활비방식, 보수적연금, 퇴직급여반영, 퇴직연금설정, 연금override } = settings;
-  const result = useMemo(() => calculatePlan(input, settings), [input, settings]);
-  const patchSettings = (patch: Partial<ClientRecord["settings"]>) => onUpdate(c => ({ ...c, settings: { ...c.settings, ...patch } }));
 
   // 저장 자료에 배분 설정이 없던 고객도 기본값으로 읽는다 (멱등).
   const allocation = useMemo(() => ensureAllocation(client.allocation), [client.allocation]);
+
+  /**
+   * 계산은 **여기서 한 번만** 한다. 화면이 각자 `calculatePlan` 이나 `현금흐름` 을
+   * 다시 부르면 예시 고객 기본값으로 되돌아갈 틈이 생긴다 (로드맵 6쪽).
+   */
+  const plan = useMemo(
+    () =>
+      calculateHouseholdPlan({
+        clientId: client.id,
+        household: client.household,
+        goals: client.goals,
+        settings,
+        allocation,
+      }),
+    [client.id, client.household, client.goals, settings, allocation],
+  );
+
+  // 아래 값들은 전부 같은 결과에서 꺼낸다 — 다시 계산하지 않는다.
+  const input = plan.input;
+  const result = useMemo(() => calculatePlan(input, settings), [input, settings]);
+  const 배분 = plan.allocation.보기;
+
+  const patchSettings = (patch: Partial<ClientRecord["settings"]>) => onUpdate(c => ({ ...c, settings: { ...c.settings, ...patch } }));
   const patchAllocation = (patch: Partial<자산배분설정>) =>
     onUpdate(c => ({ ...c, allocation: { ...ensureAllocation(c.allocation), ...patch } }));
-  // 배분 결과는 한 곳에서만 계산해 화면들이 공유한다 (지시서 B-6).
-  const 배분 = useMemo(
-    () => 배분보기만들기(input, selected, client.goals, allocation),
-    [input, selected, client.goals, allocation],
-  );
   const value: PlanState = {
-    client, readOnly, result, updateClient: onUpdate, input,
-    setInput: patch => onUpdate(c => ({ ...c, input: { ...c.input, ...patch } })),
-    reset: () => onUpdate(c => ({ ...c, input: { ...c.initialInput }, settings: defaultSettings() })),
+    client, readOnly, plan, result, updateClient: onUpdate, input,
+    // 입력 변경은 가구 모델에도 반영한다 — 두 모양이 어긋나면 다음 저장에서 되돌려진다.
+    setInput: patch =>
+      onUpdate(c => {
+        const household = 가구반영(c.household, patch);
+        return { ...c, household, input: 입력만들기(household, c.goals) };
+      }),
+    reset: () => onUpdate(c => ({ ...c, input: 입력만들기(c.household, c.goals), settings: defaultSettings() })),
     changed: (Object.keys(defaultInput) as (keyof PersonaInput)[]).filter(k => input[k] !== client.initialInput[k]),
     selected, select: selected => patchSettings({ selected }),
     대환적용, set대환적용: 대환적용 => patchSettings({ 대환적용 }),
@@ -173,7 +204,8 @@ export function PlanProvider({ children, client, onUpdate, readOnly = false }: {
     },
     배분적용: () => patchAllocation({ 적용: 적용만들기(배분) }),
     배분복원: () => patchAllocation(복원(allocation)),
-    equity: 결혼시점자기자금(input), housing: 주거조달(input), cashflow: 현금흐름(input),
+    // 같은 결과에서 꺼낸다 (화면별 재계산 금지)
+    equity: plan.housing.자기자금, housing: plan.housing.조달, cashflow: plan.cashflow.결과,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
