@@ -20,3 +20,28 @@
 .assumptionTable td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}
 .fieldLabel small[data-error]{color:#b33c3c}
 @media(max-width:700px){.subCard{padding:16px}.rowCard{padding:14px}.rowFoot>button{margin-left:0}}
+
+/* --- 고객관리 (C2·C3) --- */
+.toolbarControls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.sortLabel{display:flex;gap:8px;align-items:center;font-size:11px;color:#6b7f9c;font-weight:600}
+.sortLabel select{border:1px solid #dce4ef;background:#f7f9fc;border-radius:7px;padding:9px 11px;font-size:12px;color:#23436b}
+.tagSmall{font-size:9px;color:#8191a8;background:#f1f4f9;padding:3px 6px;border-radius:4px;margin-left:7px;vertical-align:middle;font-weight:500}
+.submissionCard{border:1px solid #cfdcf4;background:linear-gradient(135deg,#f6f9ff,#fff);border-radius:12px;padding:26px;margin-bottom:24px}
+.submissionTop h2{font-size:21px;font-weight:650;margin:10px 0 8px;letter-spacing:-.6px}
+.submissionTop p{font-size:11px;color:#8290a4}
+.submissionStats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:22px 0 20px;padding:18px 0;border-top:1px solid #e4ebf6;border-bottom:1px solid #e4ebf6}
+.submissionStats dt{font-size:10px;color:#8290a4;margin-bottom:7px}
+.submissionStats dd{font-size:17px;font-weight:600;color:#23456f;font-variant-numeric:tabular-nums}
+.submissionActions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.submissionHint{font-size:10px;color:#93a0b2;margin-left:auto}
+.clientRow{grid-template-columns:1.8fr 1fr 1fr .8fr auto}
+@media(max-width:1000px){.clientRow{grid-template-columns:1.5fr 1fr auto}.submissionStats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){.submissionCard{padding:18px}.submissionStats{grid-template-columns:1fr 1fr;gap:14px}.submissionHint{margin-left:0;width:100%}.toolbarControls{width:100%}.sortLabel select{flex:1}}
+
+/* 모바일(390px)에서도 자산·상담일을 숨기지 않는다 — 가로 1칸으로 쌓는다 (14쪽 검사). */
+@media(max-width:700px){
+.clientRow{grid-template-columns:1fr;gap:14px}
+.clientMeta{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:10px;border-top:1px dashed #eef1f6}
+.clientMeta small{margin-bottom:0}
+.rowLinks{justify-content:flex-start;flex-wrap:wrap;gap:12px}
+}

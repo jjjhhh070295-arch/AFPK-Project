@@ -8,11 +8,13 @@ describe('고객별 설계와 리포트 공통 결과', () => {
   it('예시 고객은 등록 입력 검증을 통과한다', () => {
     expect(validateInput(defaultInput)).toBeNull();
   });
-  it('변경한 대환 금리를 반영하고 기본 금리 결과를 재사용하지 않는다', () => {
-    const before = calculatePlan(defaultInput, defaultSettings());
-    const after = calculatePlan(defaultInput, { ...defaultSettings(), 대환금리: .018 });
-    expect(after.개선.대환금리).toBe(.018);
-    expect(after.개선.연이자절감 - before.개선.연이자절감).toBeCloseTo(before.개선.대환금액 * (.025 - .018), 5);
+  // A7·D4: 신생아 특례 대환을 기본 계산에서 뺐다. 결과에 「개선」 항목이 없다.
+  it('기본 계산에 신생아 특례 혜택을 더하지 않는다', () => {
+    const r = calculatePlan(defaultInput, defaultSettings());
+    expect('개선' in r).toBe(false);
+    // 대환 금리를 바꿔도 결과가 달라지지 않는다 — 계산에 쓰이지 않는다
+    const 금리바꿈 = calculatePlan(defaultInput, { ...defaultSettings(), 대환금리: .018 });
+    expect(금리바꿈.선택노후.최종잔액).toBe(r.선택노후.최종잔액);
   });
   it('노후 결과에 수익률·충격·생활비·연금조회값·DB 설정을 모두 전달한다', () => {
     const settings = { ...defaultSettings(), 투자수익률: .05, 노후충격: true, 생활비방식: '패널' as const, 생활수준: '최소' as const, 보수적연금: true, 퇴직연금설정: { 유형: 'DB' as const }, 연금override: { 국민: 1_500_000, 공무원: 2_500_000 } };

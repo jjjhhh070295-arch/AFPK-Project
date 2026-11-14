@@ -3,12 +3,17 @@ import { householdFromPersona, personaFromHousehold } from './household/project'
 import type { HouseholdPlanInput } from './household/types';
 import { applyGoalsToInput, sampleGoals, type FinancialGoal } from './goals';
 import { 기본배분설정, type 자산배분설정 } from './allocation/allocation';
-import { 신생아특례, 신생아특례대환 } from './calc/improve';
+import { 신생아특례 } from './calc/improve';
 import { 은퇴비교, 은퇴시뮬레이션, 은퇴전적립, 적자연도, 노후결론만들기, 퇴직연금기본, type 생활수준, type 생활비방식, type 퇴직연금설정 } from './calc/retirement';
 
 export type PlanSettings = {
   selected: '전세' | '반전세' | '월세';
+  /**
+   * @deprecated A7·D4 — 신생아 특례 대환을 화면·계산에서 모두 뺐다.
+   * 옛 저장 자료를 읽을 수 있게 필드만 남긴다. 계산에 쓰지 않는다.
+   */
   대환적용: boolean;
+  /** @deprecated 위와 같다. */
   대환금리: number;
   투자수익률: number;
   노후충격: boolean;
@@ -35,11 +40,11 @@ export function calculatePlan(input: PersonaInput, settings: PlanSettings) {
     충격적용: settings.노후충격, 퇴직급여반영: settings.퇴직급여반영, 퇴직연금: settings.퇴직연금설정,
     연금: { 국민연금월액: settings.연금override.국민, 공무원연금월액: settings.연금override.공무원 },
   };
-  const 개선 = 신생아특례대환(input, settings.대환금리);
+  // A7·D4: 신생아 특례 대환을 기본 계산에서 뺐다. 혜택을 자동으로 더하지 않는다.
   const 선택노후 = 은퇴시뮬레이션(input, settings.selected, settings.투자수익률, options);
   const 적립 = 은퇴전적립(input, settings.selected, settings.투자수익률, settings.노후충격, settings.퇴직급여반영, settings.퇴직연금설정);
   const 적자 = 적자연도(input, settings.selected);
-  return { 개선, 선택노후, 적립, 적자, 노후: 은퇴비교(input, settings.selected, options),
+  return { 선택노후, 적립, 적자, 노후: 은퇴비교(input, settings.selected, options),
     결론: 노후결론만들기(input, 선택노후, 적립.적립연수, 적자) };
 }
 

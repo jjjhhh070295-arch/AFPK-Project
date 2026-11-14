@@ -174,9 +174,9 @@ describe("신생아 특례 — 첫째가 없으면 적용 불가", () => {
     expect(r.변화.map((v) => v.연도)).toEqual([defaultInput.첫째출생연도 + 1, defaultInput.둘째출생연도 + 1]);
   });
 
-  it("계산 결과를 공유하는 calculatePlan 에도 그대로 전달된다", () => {
-    expect(calculatePlan(무자녀, defaultSettings()).개선.적용가능).toBe(false);
-    expect(calculatePlan(두자녀, defaultSettings()).개선.적용가능).toBe(true);
+  // A7·D4: 자격 판단 모듈은 남기되 기본 계산에서 부르지 않는다.
+  it("calculatePlan 은 특례를 부르지 않는다", () => {
+    expect('개선' in calculatePlan(두자녀, defaultSettings())).toBe(false);
   });
 });
 

@@ -11,6 +11,7 @@ import { usePlan } from "../PlanContext";
 import s from "./preview.module.css";
 import Icon from "../ui/Icon";
 import Stepper from "../ui/Stepper";
+import { 한줄소개 } from "../../lib/household/profile";
 import Chat from "../screens/Chat";
 import Information from "../screens/Information";
 import Dashboard from "../screens/Dashboard";
@@ -117,7 +118,8 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
         <main className={s.content}>
           {readOnly
             ? <><div className={portal.customerNav} data-print="hide"><Link href="/">← 홈</Link><Link href="/login">플래너 로그인</Link><b>{DEMO_BADGE}</b><span>저장하지 않습니다</span></div><p className={portal.notice}>{DEMO_NOTE}</p></>
-            : <div className={portal.customerNav} data-print="hide"><Link href="/clients">← 고객 목록</Link><Link href={`/clients/${client.id}/edit`}>고객 정보 수정</Link>{client.isExample && <b>예시 고객</b>}<span>{storageError ? "저장 확인 필요" : "이 브라우저에 자동 저장"}</span></div>}
+            : <div className={portal.customerNav} data-print="hide"><Link href="/clients">← 고객 목록</Link><Link href={`/clients/${client.id}/edit`}>고객 정보 수정</Link>{/* A1·A2: 「예시 고객」 장식 배지와 「이 브라우저에 자동 저장」 상시 배지를 없앴다.
+            실제 저장 실패는 아래 경고로 알린다 — 저장 상태를 숨기지는 않는다. */}{storageError && <span>저장 확인 필요</span>}</div>}
           {storageError && <p className={portal.error} role="alert">{storageError}</p>}
           <Stepper active={active} go={setActive} />
 
@@ -127,12 +129,10 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
               <h1>{meta.제목}</h1>
               <p>{meta.부제}</p>
             </div>
+            {/* A3: 「결혼 준비기」 고정 문구를 없애고 저장된 가구에서 조립한다. */}
             <span className={s.persona}>
               <Icon kind={7} size={16} />
-              결혼 준비기{" "}
-              <small>
-                {input.남편나이}세 · {input.아내나이}세
-              </small>
+              {한줄소개(client.household)}
             </span>
           </div>
 

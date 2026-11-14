@@ -1,7 +1,7 @@
 "use client";
 import { persona } from "../../lib/data/persona";
 import { 변경트리거, 점검주기 } from "../../lib/data/checklist";
-import { goalLabel, goalStatusLabel, goalTargetLabel, priorityLabel, selectedGoals, 반영전 } from "../../lib/goals";
+import { goalLabel, goalTargetLabel, priorityLabel, selectedGoals, 반영전 } from "../../lib/goals";
 import { 연금세액공제한도, 적자연도 } from "../../lib/calc/retirement";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
 import { 리포트배분만들기 } from "../../lib/allocation/link";
@@ -18,7 +18,7 @@ export default function Report() {
   const { 배분, input, equity, housing, cashflow, selected, 대환적용, 대환금리, 투자수익률, 노후충격, 생활비방식, 생활수준, 보수적연금, 퇴직급여반영, 퇴직연금설정, 연금override, result, client } = usePlan();
   const 조달 = housing[selected];
   const sc = cashflow.시나리오[selected];
-  const { 개선, 선택노후, 결론 } = result;
+  const { 선택노후, 결론 } = result;
   const 선택목표 = selectedGoals(client.goals);
   const 적자 = 적자연도(input, selected);
   const 납입시작 = (적자.at(-1) ?? input.시작연도 - 1) + 1;
@@ -38,7 +38,7 @@ export default function Report() {
     {
       n: "03",
       t: "선택한 주거 계획",
-      d: `${selected}안을 설계안으로 선택했습니다. 보증금 ${formatKRW(조달.필요액)}, 주 대출 ${formatKRW(조달.주대출실행액)}${조달.신용대출 > 0 ? `, 신용대출 ${formatKRW(조달.신용대출)}` : ""}. 결혼 첫해 월 주거비·상환 ${formatMan(조달.월주거비합계)}으로 세후 월소득의 ${formatPct(조달.세후월소득대비)}입니다. 대환 전 기준으로 10년 중 최저 월 여유는 ${sc.최저연도}년 ${formatMan(sc.최저월여유)}, 10년 누적 여유는 ${formatKRW(sc.최종누적여유)}입니다.${대환적용 && 개선.적용가능 && selected === "반전세" ? ` 첫째 출산(${개선.대환연도}) 후 가정 금리 ${formatPct(대환금리, 2)}로 신생아 특례 버팀목 대환 시 연 이자를 약 ${formatKRW(개선.연이자절감)} 줄이는 안을 포함했습니다.` : ""}`,
+      d: `${selected}안을 설계안으로 선택했습니다. 보증금 ${formatKRW(조달.필요액)}, 주 대출 ${formatKRW(조달.주대출실행액)}${조달.신용대출 > 0 ? `, 신용대출 ${formatKRW(조달.신용대출)}` : ""}. 결혼 첫해 월 주거비·상환 ${formatMan(조달.월주거비합계)}으로 세후 월소득의 ${formatPct(조달.세후월소득대비)}입니다. 10년 중 최저 월 여유는 ${sc.최저연도}년 ${formatMan(sc.최저월여유)}, 10년 누적 여유는 ${formatKRW(sc.최종누적여유)}입니다.`,
     },
     {
       n: "04",
@@ -140,9 +140,8 @@ export default function Report() {
                   <span>
                     {i + 1}. {goalLabel(goal)}
                   </span>
-                  <b>
-                    <StatusBadge status={goalStatusLabel(goal)} />
-                  </b>
+                  {/* A6: 목표 상태 장식 라벨 제거. 계산 반영 여부는 아래 줄에 남는다. */}
+                  <b>{goalTargetLabel(goal)}</b>
                 </div>
                 <div className={s.detail}>
                   <span style={{ fontSize: 11, color: "#6e7580" }}>

@@ -5,6 +5,7 @@ import { 상담범위 } from "../../lib/data/checklist";
 import { ruleBasedAdvisor, type AdvisorContext } from "../../lib/advisor";
 import AdvisorAsk from "./AdvisorAsk";
 import { formatKRW } from "../../lib/format";
+import { 프로필만들기, 한줄소개 } from "../../lib/household/profile";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
 import u from "../ui/ui.module.css";
@@ -15,7 +16,10 @@ import { SourceList } from "../ui/Disclaimer";
 
 /** 1단계 — 고객과의 관계 정립 */
 export default function Chat() {
-  const { input, equity, client, selected, readOnly } = usePlan();
+  const { input, equity, client, selected, readOnly, plan } = usePlan();
+  // A3: 프로필을 저장된 가구·나이·직업·목표에서 조립한다.
+  // 솔로 고객에게 배우자·결혼예정·교사 문구가 나오지 않는다.
+  const 프로필 = 프로필만들기(client.household, client.goals);
   // 고객의 목표와 고른 주거안까지 넘긴다 — 답변이 고객별로 갈린다.
   const ctx: AdvisorContext = { input, goals: client.goals, selected };
   const 질문들 = ruleBasedAdvisor.질문목록(ctx);
@@ -37,24 +41,26 @@ export default function Chat() {
           <div className={s.profileIcon}>
             <Icon kind={7} size={29} />
           </div>
-          <h3>{client.name} · 결혼을 준비하는 맞벌이 커플</h3>
-          <p className={s.muted}>
-            남편 {input.남편나이}세 직장인 · 아내 {input.아내나이}세 교사 {input.아내호봉2026}호봉
-          </p>
-          {(
-            [
-              ["결혼 예정", `${input.시작연도}년 (${input.결혼까지개월}개월 뒤)`],
-              ["상담 목표", client.notes || "상담에서 확인 예정"],
-              ["예정 결혼 비용", formatKRW(input.결혼비용)],
-              ["주거 투입 가능 자기자금", formatKRW(equity.합계)],
-              ["기준일", new Date(client.updatedAt).toLocaleDateString("ko-KR")],
-            ] as [string, string][]
-          ).map(([k, v]) => (
+          <h3>{client.name}</h3>
+          <p className={s.muted}>{한줄소개(client.household)}</p>
+          {[
+            ...프로필.항목.map(a => [a.라벨, a.값] as [string, string]),
+            ["상담 목표", client.notes || "상담에서 확인 예정"],
+            ["주거 투입 가능 자기자금", formatKRW(equity.합계)],
+            ["최근 상담일", client.lastConsultedAt ? new Date(client.lastConsultedAt).toLocaleDateString("ko-KR") : "기록 없음"],
+          ].map(([k, v]) => (
             <div className={s.detail} key={k}>
               <span>{k}</span>
               <b>{v}</b>
             </div>
           ))}
+          {plan.입력필요.length > 0 && (
+            <p className={s.note} style={{ marginTop: 14 }}>
+              <b>입력 필요</b> — {plan.입력필요.slice(0, 4).map(v => v.항목).join(" · ")}
+              {plan.입력필요.length > 4 ? ` 외 ${plan.입력필요.length - 4}건` : ""}. 「고객 정보 수정」에서 채우면 계산에
+              반영됩니다.
+            </p>
+          )}
         </section>
 
         <section className={s.panel}>

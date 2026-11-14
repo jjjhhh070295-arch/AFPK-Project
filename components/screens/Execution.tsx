@@ -13,14 +13,13 @@ import Disclaimer from "../ui/Disclaimer";
 
 /** 5단계 — 설계안 실행 */
 export default function Execution() {
-  const { input, housing, cashflow, selected, 대환적용, result, client, updateClient, 배분 } = usePlan();
+  const { input, housing, cashflow, selected, result, client, updateClient, 배분 } = usePlan();
   // 「배분안 적용」을 누른 뒤에만 실행 항목이 생긴다 — 추천값을 확정한 계획처럼 보여주지 않는다.
   const 배분실행 = 실행항목만들기(배분.적용);
   const done = client.checklist;
   const toggle = (id: string) => updateClient(c => ({ ...c, checklist: { ...c.checklist, [id]: !c.checklist[id] } }));
 
   const 조달 = housing[selected];
-  const { 개선 } = result;
   const 적자 = 적자연도(input, selected);
   const 증여기한 = `${input.시작연도 - 2}년 ~ ${input.시작연도 + 2}년`;
 
@@ -48,11 +47,9 @@ export default function Execution() {
     {
       id: "T4",
       시점: `${input.첫째출생연도}`,
-      제목: 대환적용 && 개선.적용가능 ? "첫째 출산 · 신생아 특례 대환" : "첫째 출산",
-      설명:
-        대환적용 && 개선.적용가능
-          ? `출산 후 대환하면 연 이자가 약 ${formatKRW(개선.연이자절감)} 줄어듭니다. 아내 육아휴직 7개월.`
-          : `아내 육아휴직 7개월, 다음 해 5개월. 부모급여·아동수당이 들어옵니다.`,
+      // A7·D4: 신생아 특례 대환 항목을 없앴다.
+      제목: "첫째 출산",
+      설명: `육아휴직 7개월, 다음 해 5개월. 부모급여·아동수당이 들어옵니다.`,
     },
     {
       id: "T5",

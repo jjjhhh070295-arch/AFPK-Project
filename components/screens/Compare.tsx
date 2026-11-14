@@ -3,7 +3,6 @@
 import { 적용규제칩, regulations, v5반영예정 } from "../../lib/data/regulations";
 import LandPermitNotice from "../ui/LandPermitNotice";
 import { 주택지역 } from "../../lib/goals";
-import { 신생아특례 } from "../../lib/calc/improve";
 import {
   노후계산식설명,
   노후기준,
@@ -43,8 +42,6 @@ export default function Compare() {
     cashflow,
     selected,
     select,
-    대환적용,
-    set대환적용,
     대환금리,
     set대환금리,
     투자수익률,
@@ -71,7 +68,7 @@ export default function Compare() {
     client,
   } = usePlan();
 
-  const { 개선, 노후, 선택노후, 적립, 적자, 결론 } = result;
+  const { 노후, 선택노후, 적립, 적자, 결론 } = result;
   const 은퇴직전 = 은퇴직전생활비(input);
 
   return (
@@ -201,72 +198,9 @@ export default function Compare() {
         </details>
       </section>
 
-      {/* 개선안 */}
-      <section className={s.panel}>
-        <Heading tag="IMPROVEMENT" title="개선안 — 신생아 특례 버팀목 대환">
-          <label className={u.toggleRow}>
-            <input type="checkbox" checked={대환적용} onChange={(e) => set대환적용(e.target.checked)} />
-            설계안에 포함
-          </label>
-        </Heading>
-
-        <p className={s.note} style={{ marginBottom: 14 }}>
-          {개선.적용가능 ? (
-            <>
-              {개선.사유} 첫째 출산({개선.대환연도}) 이후 대환할 수 있습니다.
-            </>
-          ) : (
-            <>
-              <StatusBadge status="적용 불가" /> {개선.사유}
-            </>
-          )}
-          <InfoTip
-            label="2년 내 출산한 무주택 세대주, 보증금 수도권 5억 이하, 한도 2.4억 원이 요건입니다."
-            sources={["S15"]}
-          />
-        </p>
-
-        <div className={u.slider}>
-          <div>
-            <span>
-              가정 금리 — 특례 구간 {formatPct(신생아특례.금리하한, 1)} ~ {formatPct(신생아특례.금리상한, 1)}
-            </span>
-            <b>{formatPct(대환금리, 2)}</b>
-          </div>
-          <input
-            type="range"
-            min={신생아특례.금리하한}
-            max={신생아특례.금리상한}
-            step={0.001}
-            value={대환금리}
-            onChange={(e) => set대환금리(Number(e.target.value))}
-            aria-label="신생아 특례 대환 금리"
-          />
-        </div>
-
-        <div className={s.three}>
-          {개선.변화.map((v) => (
-            <div key={v.연도}>
-              <span className={s.eyebrow}>{v.연도}년 월 여유</span>
-              <h3 className={v.이후월여유 < 0 ? u.neg : u.pos}>{formatMan(v.이후월여유)}</h3>
-              <p>
-                대환 전 {formatMan(v.이전월여유)} → <b className={u.pos}>+{formatMan(v.차이)}</b>
-              </p>
-            </div>
-          ))}
-          <div>
-            <span className={s.eyebrow}>연 이자 절감</span>
-            <h3 className={u.pos}>{formatKRW(개선.연이자절감)}</h3>
-            <p>
-              대환액 {formatKRW(개선.대환금액)} × 금리차 {formatPct(input.전세대출금리 - 대환금리, 2)}
-            </p>
-          </div>
-        </div>
-
-        <p className={s.note}>
-          금리는 소득·자녀 수에 따라 달라지는 <b>가정값</b>입니다. {신생아특례.비고}
-        </p>
-      </section>
+      {/* A7·D4: 「개선안 — 신생아 특례 버팀목 대환」 탭·슬라이더를 없앴다.
+          기본 계산에서도 특례 혜택을 더하지 않는다. 자격 판단 모듈
+          (lib/calc/improve.ts) 은 코드에 남아 있지만 어디서도 부르지 않는다. */}
 
       {/* 노후 패널 */}
       <section className={s.panel}>
