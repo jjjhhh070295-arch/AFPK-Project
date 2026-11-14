@@ -43,7 +43,8 @@ export function limits(key: InputKey): { min: number; max: number; step: number 
   if (key === '출생월') return { min:1,max:12,step:1 };
   if (key === '자녀수') return { min:0,max:최대자녀수,step:1 };
   if (key === '시작연도') return { min:2027,max:2036,step:1 };
-  if (key === '첫째출생연도' || key === '둘째출생연도') return { min:2027,max:2045,step:1 };
+  // 이미 태어난 자녀의 출생 연도는 과거다. 범위를 과거까지 넓힌다.
+  if (key === '첫째출생연도' || key === '둘째출생연도') return { min:1900,max:2100,step:1 };
   if (key === '결혼까지개월') return { min:0,max:120,step:1 };
   if (key === '신용대출상환기간' || key === '주담대만기') return { min:1,max:50,step:1 };
   const unit = fieldUnit(key);
@@ -69,7 +70,12 @@ export function validateInput(input: PersonaInput): string | null {
   // 출생 연도 검증은 계획한 자녀 수만큼만 한다 — 쓰이지 않는 칸이 저장을 막지 않게.
   const 자녀들 = 출생연도들(input);
   if (자녀들.length >= 2 && input.둘째출생연도 < input.첫째출생연도) return '둘째 출생 연도는 첫째 출생 연도 이후로 입력해 주세요.';
-  if (자녀들.length >= 1 && input.첫째출생연도 < input.시작연도) return '첫째 출생 연도는 설계 시작 연도 이후로 입력해 주세요.';
+  // **이미 태어난 자녀**는 설계 시작 연도보다 앞선 출생 연도를 갖는다 — 막지 않는다.
+  // (이 검사가 있던 동안 기존 자녀가 있는 고객 레코드가 통째로 버려졌다.
+  //  「계획 자녀의 출생 연도가 과거인지」는 가구 모델 검증이 본다.)
+  if (자녀들.length >= 1 && (input.첫째출생연도 < 1900 || input.첫째출생연도 > input.시작연도 + 30)) {
+    return '첫째 출생 연도를 확인해 주세요.';
+  }
   // 임용 연도는 교원 상세 모드에서만 계산에 쓰인다 — 다른 직업·솔로 가구의 저장을 막지 않는다.
   if (input.가구인원 >= 2 && input.아내소득모드 === '교원상세' && input.아내임용연도 < 2026 - input.아내나이 + 20) {
     return '아내 임용 연도와 나이를 확인해 주세요. 임용 당시 만 20세 이상이어야 합니다.';

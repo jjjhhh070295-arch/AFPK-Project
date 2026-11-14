@@ -47,9 +47,19 @@ export function 가구검증(h: HouseholdPlanInput): string | null {
     const 뒤 = 자녀들[i]!.birthYear!;
     if (뒤 < 앞) return '자녀 출생 연도를 순서대로 입력해 주세요.';
   }
+  const 기준연도 = Number(h.asOfDate.slice(0, 4));
   for (const c of h.children) {
     if (c.비용적용종료나이 < c.비용적용시작나이) return `${c.표시명}의 양육비 적용 기간을 확인해 주세요.`;
     if (c.월양육비 !== null && c.월양육비 < 0) return `${c.표시명}의 월 양육비는 0 이상으로 입력해 주세요.`;
+    if (c.birthYear === null) continue;
+    if (c.birthYear < 1900 || c.birthYear > 기준연도 + 30) return `${c.표시명}의 출생 연도를 확인해 주세요.`;
+    // 이미 태어난 자녀는 과거 연도가 맞다. 「계획」인데 과거면 구분을 확인해야 한다.
+    if (c.구분 === '계획' && c.birthYear < 기준연도) {
+      return `${c.표시명}은 「계획 중」인데 출생 연도가 과거입니다. 「이미 있는 자녀」로 바꿔 주세요.`;
+    }
+    if (c.구분 === '기존' && c.birthYear > 기준연도) {
+      return `${c.표시명}은 「이미 있는 자녀」인데 출생 연도가 미래입니다. 「계획 중」으로 바꿔 주세요.`;
+    }
   }
 
   const ids = new Set<string>();
@@ -108,8 +118,10 @@ export function 부족한입력(h: HouseholdPlanInput): 부족입력[] {
         out.push({ 구역: 'members', 항목: `${m.표시명} 세전 소득`, 이유: '세전 금액이 없어 대출 한도·DSR 을 계산할 수 없습니다.' });
       }
     }
-    if (m.pensions.every(p => p.월수령액 === null)) {
-      out.push({ 구역: 'members', 항목: `${m.표시명} 연금액`, 이유: '예상 월 수령액이 없어 「연금 미확인」 조건부 결과로 계산합니다.' });
+    // 금액이 없어도 「추정」으로 둔 연금은 엔진 산식으로 계산한다 — 입력 필요가 아니다.
+    // 「미확인」만 계산을 막는 항목으로 센다.
+    if (m.pensions.length > 0 && m.pensions.every(p => p.월수령액 === null && p.확인방법 === '미확인')) {
+      out.push({ 구역: 'members', 항목: `${m.표시명} 연금액`, 이유: '예상 월 수령액이 없고 추정 근거도 없어 「연금 미확인」 조건부 결과로 계산합니다.' });
     }
   }
 

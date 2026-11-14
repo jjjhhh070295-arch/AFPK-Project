@@ -42,7 +42,7 @@ import { sampleClient, SCHEMA_VERSION, type ClientRecord, type PlanSettings } fr
 import { householdFromPersona } from './household/project';
 import type { HouseholdPlanInput } from './household/types';
 import { validateInput } from './client-fields';
-import { 출생연도들 } from './data/persona';
+import { defaultInput, 출생연도들, type PersonaInput } from './data/persona';
 import {
   defaultGoals,
   goalCatalog,
@@ -110,6 +110,21 @@ function isBoolMap(value: unknown): value is Record<string, boolean> {
     Object.values(value as Record<string, unknown>).every(v => typeof v === 'boolean');
 }
 
+/**
+ * 엔진 입력에 **빠진 칸을 기본값으로 채운다.**
+ *
+ * 2026-11 일반화에서 `PersonaInput` 에 손잡이(가구인원·월생활비·소득 모드·구성원별
+ * 은퇴 나이 등)를 더했다. 그 전에 저장된 자료에는 그 칸이 **없다**. 채우지 않으면
+ * `validateInput` 이 「숫자가 아니다」로 떨어지고, 레코드가 통째로 버려진다 —
+ * 로컬 실행에서 실제로 고객 목록이 비는 것을 확인하고 고쳤다.
+ *
+ * 기본값은 모두 기존 동작과 같으므로 채워도 계산 결과가 바뀌지 않는다.
+ */
+export function 입력채우기(raw: unknown): PersonaInput | null {
+  if (!raw || typeof raw !== 'object') return null;
+  return { ...defaultInput, ...(raw as Partial<PersonaInput>) };
+}
+
 /** 목표를 제외한 기본 모양이 맞는지 — v1 자료도 이 검사를 통과한다. */
 function hasClientShape(value: unknown): value is LegacyClientRecord & { goals?: unknown } {
   if (!value || typeof value !== 'object') return false;
@@ -117,9 +132,12 @@ function hasClientShape(value: unknown): value is LegacyClientRecord & { goals?:
   if (typeof c.id !== 'string' || !c.id) return false;
   if (typeof c.name !== 'string' || typeof c.notes !== 'string' || typeof c.isExample !== 'boolean') return false;
   if (typeof c.createdAt !== 'string' || typeof c.updatedAt !== 'string') return false;
-  if (!c.input || !c.initialInput || !isSettings(c.settings)) return false;
+  if (!isSettings(c.settings)) return false;
   if (!isBoolMap(c.checklist) || !isBoolMap(c.informationChecks)) return false;
-  return validateInput(c.input) === null && validateInput(c.initialInput) === null;
+  const input = 입력채우기(c.input);
+  const initial = 입력채우기(c.initialInput);
+  if (!input || !initial) return false;
+  return validateInput(input) === null && validateInput(initial) === null;
 }
 
 // ---------------------------------------------------------------------------
@@ -235,8 +253,14 @@ export function normalizeClient(raw: unknown, legacyChecklist?: Record<string, b
     ? { ...legacyChecklist, ...base.checklist }
     : base.checklist;
 
+  // 빠진 엔진 입력 칸을 기본값으로 채운다 — 옛 자료가 버려지지 않게.
+  const input = 입력채우기(base.input)!;
+  const initialInput = 입력채우기(base.initialInput)!;
+
   return {
     ...base,
+    input,
+    initialInput,
     checklist,
     goals: ensureGoalCatalog(storedGoals),
     // 멱등이다 — 이미 있으면 그 값을 그대로 쓴다.
@@ -256,7 +280,8 @@ export function normalizeClient(raw: unknown, legacyChecklist?: Record<string, b
  */
 export function 가구채우기(base: LegacyClientRecord): HouseholdPlanInput {
   if (가구모양인가(base.household)) return base.household;
-  return householdFromPersona(base.input, { 예시고객: base.isExample || base.id === EXAMPLE_CLIENT_ID });
+  const input = 입력채우기(base.input) ?? defaultInput;
+  return householdFromPersona(input, { 예시고객: base.isExample || base.id === EXAMPLE_CLIENT_ID });
 }
 
 /** 저장된 가구 모델이 읽을 수 있는 모양인지 — 깨진 자료로 화면을 띄우지 않는다. */

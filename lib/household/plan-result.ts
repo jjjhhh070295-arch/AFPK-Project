@@ -291,6 +291,17 @@ export function calculateHouseholdPlan(args: 계산입력): PlanResult {
   M({ metricId: 'cashflow.cumulative_10y', 라벨: '10년 누적 여유자금', 값: Math.round(시나리오.최종누적여유), 단위: '원', 기간: '기간', 근거: `${input.시작연도}~${input.시작연도 + 9}년 누적 (유보 비상자금 포함)` });
   M({ metricId: 'cashflow.deficit_years', 라벨: '적자 연도 수', 값: 적자.length, 단위: '건', 기간: '기간', 근거: 적자.length > 0 ? `${적자.join('·')}년` : '적자 연도 없음' });
 
+  // 고르지 않은 주거안의 현금흐름도 지표로 둔다 — 주거안 비교 질문(F5)과 AI 답변이
+  // 「전세로 가면…」처럼 다른 안을 인용할 수 있어야 한다. scenarioId 로 구분한다.
+  for (const key of ['전세', '반전세', '월세'] as const) {
+    if (key === 선택) continue;
+    const sc = cf.시나리오[key];
+    M({ metricId: 'cashflow.monthly_surplus.first_year', 라벨: `${key} 첫해 월 여유자금`, 값: Math.round(sc.첫해월여유), 단위: '원/월', 기간: '월', scenarioId: key, 근거: `${key}안 ${input.시작연도}년` });
+    M({ metricId: 'cashflow.monthly_surplus.min', 라벨: `${key} 10년 중 최저 월 여유자금`, 값: Math.round(sc.최저월여유), 단위: '원/월', 기간: '월', scenarioId: key, 근거: `${sc.최저연도}년` });
+    M({ metricId: 'cashflow.monthly_surplus.min_year', 라벨: `${key} 최저 월 여유 연도`, 값: sc.최저연도, 단위: '년', 기간: '시점', scenarioId: key, 근거: `${key}안에서 월 여유가 가장 낮은 해` });
+    M({ metricId: 'cashflow.cumulative_10y', 라벨: `${key} 10년 누적 여유자금`, 값: Math.round(sc.최종누적여유), 단위: '원', 기간: '기간', scenarioId: key, 근거: `${input.시작연도}~${input.시작연도 + 9}년 누적` });
+  }
+
   // 순자산 — 중복 합산 없음
   M({ metricId: 'networth.total_assets', 라벨: '총자산', 값: 자산.총자산, 단위: '원', 기간: '시점', scenarioId: '-', 근거: '등록한 자산을 자산 ID 기준 한 번만 합산 (미래 목표 금액은 넣지 않는다)' });
   M({ metricId: 'networth.financial_assets', 라벨: '금융자산', 값: 자산.금융자산, 단위: '원', 기간: '시점', scenarioId: '-', 근거: '부동산을 뺀 금융자산 합계' });
@@ -320,7 +331,7 @@ export function calculateHouseholdPlan(args: 계산입력): PlanResult {
     M({ metricId: 'retirement.retire_year', 라벨: `${e.표시명} 은퇴 연도`, 값: e.은퇴연도, 단위: '년', 기간: '시점', memberId: e.memberId, scenarioId: '-', 근거: e.만나이 !== null && e.은퇴나이 !== null ? `기준일 만 ${e.만나이}세 · 은퇴 ${e.은퇴나이}세` : '나이 또는 은퇴 나이가 없습니다' });
     M({ metricId: 'retirement.pension_start_year', 라벨: `${e.표시명} 연금 개시 연도`, 값: e.연금개시연도, 단위: '년', 기간: '시점', memberId: e.memberId, scenarioId: '-', 근거: e.연금개시나이 !== null ? `공적연금 개시 ${e.연금개시나이}세` : '연금 개시 나이가 없습니다' });
     M({ metricId: 'retirement.income_gap_years', 라벨: `${e.표시명} 소득 공백`, 값: e.공백연수, 단위: '년', 기간: '기간', memberId: e.memberId, scenarioId: '-', 근거: '은퇴 연도 ~ 연금 개시 연도' });
-    M({ metricId: 'retirement.pension_monthly', 라벨: `${e.표시명} 연금 월 수령액`, 값: e.연금월액, 단위: '원/월', 기간: '월', memberId: e.memberId, scenarioId: '-', 근거: e.연금확인 === '미확인' ? '연금 미확인 — 고객 확인 필요' : `확인 방법: ${e.연금확인}`, 상태: e.연금월액 === null ? '입력필요' : '계산완료' });
+    M({ metricId: 'retirement.pension_monthly', 라벨: `${e.표시명} 연금 월 수령액`, 값: e.연금월액, 단위: '원/월', 기간: '월', memberId: e.memberId, scenarioId: '-', 근거: e.연금확인 === '미확인' ? '연금 미확인 — 고객 확인 필요' : e.연금확인 === '추정' ? '산식 추정치 — 공단 조회값 확인 필요' : `확인 방법: ${e.연금확인}`, 상태: e.연금월액 === null ? '입력필요' : '계산완료' });
   }
   M({ metricId: 'retirement.household_start_year', 라벨: '가구 은퇴 시작 연도', 값: 은퇴시작, 단위: '년', 기간: '시점', scenarioId: '-', 근거: '가장 먼저 은퇴하는 구성원 기준' });
   M({ metricId: 'retirement.household_gap_years', 라벨: '가구 연금 공백', 값: 공백?.연수 ?? null, 단위: '년', 기간: '기간', scenarioId: '-', 근거: 공백 ? `${공백.시작}~${공백.끝}년` : '구성원 은퇴·연금 개시 입력이 필요합니다' });
@@ -371,7 +382,14 @@ export function calculateHouseholdPlan(args: 계산입력): PlanResult {
     });
   }
   if (사건.some(e => e.연금확인 === '미확인')) {
-    warnings.push({ code: 'retirement.pension_unknown', 수준: '확인필요', 문구: '예상 연금액을 확인하지 않은 구성원이 있습니다. 「연금 미확인」 조건부 결과입니다.' });
+    warnings.push({ code: 'retirement.pension_unknown', 수준: '확인필요', 문구: '예상 연금액이 없고 추정 근거도 없는 구성원이 있습니다. 「연금 미확인」 조건부 결과입니다.' });
+  }
+  if (사건.some(e => e.연금확인 === '추정')) {
+    warnings.push({
+      code: 'retirement.pension_estimated',
+      수준: '확인필요',
+      문구: '연금 월액을 공단 조회값이 아니라 **산식 추정치**로 계산했습니다. 공단 조회값을 넣으면 결과가 정확해집니다.',
+    });
   }
   if (사건.some(e => e.이미은퇴)) {
     warnings.push({ code: 'retirement.already_retired', 수준: '정보', 문구: '이미 은퇴한 구성원이 있습니다. 과거 기간을 적립기간으로 만들지 않습니다.' });

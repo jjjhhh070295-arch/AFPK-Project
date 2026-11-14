@@ -21,8 +21,11 @@ import {
   가구모양인가,
   제출사례바꾸기,
   제출사례지정,
+  입력채우기,
   type LegacyClientRecord,
 } from '../client-migrate';
+import { 현금흐름 } from '../calc/cashflow';
+import { 결혼시점자기자금 } from '../calc/equity';
 import { defaultSettings, sampleClient, 입력만들기, type ClientRecord } from '../plan';
 import { defaultInput } from '../data/persona';
 import { 기본배분설정 } from '../allocation/allocation';
@@ -199,5 +202,66 @@ describe('솔로 가구 저장·재진입', () => {
     // 금액이 그대로다
     expect(다시.input.남편직접세후연액).toBe(36_000_000);
     expect(다시.input.월생활비).toBe(1_800_000);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 진짜 v3 자료 — 새 엔진 칸이 **없는** 레코드
+// ---------------------------------------------------------------------------
+
+describe('새 칸이 없는 옛 자료를 버리지 않는다', () => {
+  /**
+   * 로컬 실행에서 실제로 겪은 문제: 일반화로 `PersonaInput` 에 손잡이를 더한 뒤
+   * **그 전에 저장된 레코드**가 `validateInput` 에서 떨어져 고객 목록이 비었다.
+   * (DB 에 있던 고객이 0명으로 보였다.)
+   */
+  const 새칸 = [
+    '가구인원', '월생활비', '양육비적용종료나이',
+    '남편은퇴나이', '아내은퇴나이', '남편연금개시나이', '아내연금개시나이', '시뮬레이션종료나이',
+    '남편소득모드', '남편직접세후연액', '남편직접세전연액', '남편직접상승률',
+    '아내소득모드', '아내직접세후연액', '아내직접세전연액', '아내직접상승률',
+    '육아휴직적용',
+  ] as const;
+
+  function 옛입력(): Record<string, unknown> {
+    const out: Record<string, unknown> = { ...defaultInput };
+    for (const k of 새칸) delete out[k];
+    return out;
+  }
+
+  it('입력채우기가 빠진 칸을 기본값으로 채운다', () => {
+    const 채운것 = 입력채우기(옛입력())!;
+    for (const k of 새칸) {
+      expect(채운것[k], k).toEqual(defaultInput[k]);
+    }
+  });
+
+  it('새 칸이 없는 v3 레코드도 읽힌다 — 목록이 비지 않는다', () => {
+    const 옛 = { ...(v3고객() as Record<string, unknown>), input: 옛입력(), initialInput: 옛입력() };
+    const r = migrateStored(null, v3저장([옛]), null, null, null);
+    expect(r.clients).toHaveLength(1);
+    expect(r.clients[0]!.id).toBe('LP-2026-9100');
+    // 채운 결과가 기존 동작과 같다
+    expect(r.clients[0]!.input.가구인원).toBe(2);
+    expect(r.clients[0]!.input.월생활비).toBe(defaultInput.월생활비);
+    expect(r.clients[0]!.input.아내소득모드).toBe('교원상세');
+  });
+
+  it('새 칸이 없는 현재 버전 레코드도 읽힌다 (DB 자료)', () => {
+    const 옛 = { ...(v3고객() as Record<string, unknown>), input: 옛입력(), initialInput: 옛입력() };
+    const r = migrateStored(JSON.stringify({ version: 4, clients: [옛] }), null, null, null, null);
+    expect(r.clients).toHaveLength(1);
+    expect(가구모양인가(r.clients[0]!.household)).toBe(true);
+  });
+
+  it('채운 입력으로 계산해도 김OO 기준값이 그대로다', () => {
+    const 예시 = { ...(sampleClient() as unknown as Record<string, unknown>) };
+    delete 예시.household;
+    예시.input = 옛입력();
+    예시.initialInput = 옛입력();
+    const r = migrateStored(null, v3저장([예시]), null, null, null);
+    const c = r.clients[0]!;
+    expect(현금흐름(c.input).시나리오.반전세.첫해월여유).toBe(1495996.3455203753);
+    expect(결혼시점자기자금(c.input).합계).toBe(117455229.29949683);
   });
 });
