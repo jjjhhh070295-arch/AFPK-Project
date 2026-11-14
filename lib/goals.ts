@@ -58,12 +58,34 @@ export type ChildcareDetails = {
   월양육비: number | null;
 };
 
-/** 내 집 마련 */
+/**
+ * 내 집 마련.
+ *
+ * `조회스냅샷` 은 「목표에 적용」을 누른 시점의 조회 조건과 근거다. 제출용 출력이
+ * 같은 조건을 재현할 수 있어야 하므로 금액만 저장하지 않는다 (로드맵 9쪽).
+ */
 export type HousingDetails = {
   지역: string;
   단지: string;
   전용면적: number | null;
   거래유형: '매매' | '전세' | '월세';
+  조회스냅샷?: HousingLookupSnapshot | null;
+};
+
+export type HousingLookupSnapshot = {
+  지역코드: string;
+  지역: string;
+  단지: string;
+  주소: string;
+  전용면적: number | null;
+  금액: number;
+  기준: string;
+  tier: string;
+  등급: string;
+  거래기간: string;
+  표본수: number;
+  조회시각: string;
+  보정기준월: string | null;
 };
 
 /** 자동차 구매 */
@@ -262,7 +284,7 @@ function detailsFor(type: FinancialGoalType): FinancialGoal['details'] {
     case 'childcare':
       return { 자녀수: null, 출산예정연도: [], 월양육비직접설정: false, 월양육비: null };
     case 'housing':
-      return { 지역: '', 단지: '', 전용면적: null, 거래유형: '매매' };
+      return { 지역: '', 단지: '', 전용면적: null, 거래유형: '매매', 조회스냅샷: null };
     case 'vehicle':
       return { 구분: '중고차', 제조사: '', 대표차명: '', 모델: '', 연식: null, 예상가격: null };
     default:

@@ -20,6 +20,8 @@ import type { NextRequest } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { 답변검증, 검증실패안내, 허용집합만들기 } from '@/lib/advisor-verify';
 import { 컨텍스트만들기 } from '@/lib/advisor-context';
+import { 사실검증, 사실목록, 사실컨텍스트, type 대화기록 } from '@/lib/advisor-facts';
+import { calculateHouseholdPlan } from '@/lib/household/plan-result';
 import { ruleBasedAdvisor, type AdvisorContext, type 주거선택 } from '@/lib/advisor';
 import {
   GEMINI_ENDPOINT,
@@ -68,6 +70,31 @@ function 가까운규칙답변(질문: string, ctx: AdvisorContext) {
   }
   const 답 = 최고.id ? ruleBasedAdvisor.답하기(최고.id, ctx) : null;
   return 답 ? { id: 최고.id, 질문: 질문들.find(q => q.id === 최고.id)?.질문 ?? '', 답 } : null;
+}
+
+/** 지금 설정된 모델 이름. 키가 없으면 빈 문자열. */
+function 모델이름(): string {
+  const r = gemini설정읽기();
+  return r.사용가능 ? r.설정.모델 : '';
+}
+
+function 기록만들기(
+  plan: ReturnType<typeof calculateHouseholdPlan>,
+  질문: string,
+  답변: string,
+  검증: '통과' | '폐기',
+): 대화기록 {
+  return {
+    질문,
+    답변,
+    inputVersion: plan.inputVersion,
+    policyVersion: plan.policyVersion,
+    기준일: plan.asOfDate,
+    scenarioId: plan.scenarioId,
+    모델: 모델이름(),
+    검증,
+    시각: new Date().toISOString(),
+  };
 }
 
 export async function POST(request: NextRequest) {
@@ -130,7 +157,22 @@ export async function POST(request: NextRequest) {
     남은횟수 = Math.max(0, 하루호출상한 - 판정.다음.횟수);
   }
 
-  const 컨텍스트 = 컨텍스트만들기(client);
+  /**
+   * 모델에 넘기는 컨텍스트.
+   *
+   * 사실마다 metricId·대상(구성원)·단위·기간·시나리오·기준일을 붙인다 (11쪽).
+   * 그래야 답변의 숫자를 「같은 대상의 사실」과 맞춰 볼 수 있다. 기존 컨텍스트도
+   * 함께 넘겨 값 자체의 허용 집합을 넓게 유지한다.
+   */
+  const plan = calculateHouseholdPlan({
+    clientId: client.id,
+    household: client.household,
+    goals: client.goals,
+    settings: client.settings,
+    allocation: client.allocation,
+  });
+  const 사실들 = 사실목록(plan);
+  const 컨텍스트 = { ...컨텍스트만들기(client), ...사실컨텍스트(plan) };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 요청시간제한);
@@ -162,8 +204,9 @@ export async function POST(request: NextRequest) {
   const 파싱 = 응답파싱(응답본문);
   if (!파싱.ok) return 오류(502, 파싱.사유);
 
-  // --- 숫자 검증: 컨텍스트에 없는 수치가 하나라도 있으면 폐기한다 ---
-  const 검증 = 답변검증(파싱.본문, 허용집합만들기(컨텍스트));
+  // --- 1단계: 값 검증. 컨텍스트에 없는 수치가 하나라도 있으면 폐기한다 ---
+  const 허용 = 허용집합만들기(컨텍스트);
+  const 검증 = 답변검증(파싱.본문, 허용);
   if (!검증.ok) {
     const 대체 = 가까운규칙답변(질문, ctx);
     return Response.json({
@@ -172,6 +215,24 @@ export async function POST(request: NextRequest) {
       사유: 검증.사유,
       어긋난값: 검증.어긋난값,
       대체답변: 대체,
+      기록: 기록만들기(plan, 질문, 파싱.본문, '폐기'),
+      고지: 'AI 답변은 참고용이며 계산 엔진 수치를 기준으로 합니다.',
+    });
+  }
+
+  // --- 2단계: 대상 검증. 값은 맞지만 **다른 대상**으로 설명하면 폐기한다 ---
+  // 「숫자가 있다」만으로 통과시키지 않는다 (11쪽).
+  const 대상 = 사실검증(파싱.본문, 사실들, 허용.상수);
+  if (!대상.ok) {
+    const 대체 = 가까운규칙답변(질문, ctx);
+    return Response.json({
+      검증됨: false,
+      안내: 검증실패안내,
+      사유: 대상.사유,
+      어긋난값: 대상.값불일치,
+      대상불일치: 대상.대상불일치,
+      대체답변: 대체,
+      기록: 기록만들기(plan, 질문, 파싱.본문, '폐기'),
       고지: 'AI 답변은 참고용이며 계산 엔진 수치를 기준으로 합니다.',
     });
   }
@@ -181,6 +242,9 @@ export async function POST(request: NextRequest) {
     본문: 파싱.본문,
     검사한수: 검증.검사한수,
     남은횟수,
+    // 이 답변이 어느 조건에서 나왔는지 함께 남긴다 — 입력이 바뀌면 화면이
+    // 「그때 조건」으로 구분한다 (11쪽: 수정 후에는 이전 답변도 갱신한다).
+    기록: 기록만들기(plan, 질문, 파싱.본문, '통과'),
     고지: 'AI 답변은 참고용이며 계산 엔진 수치를 기준으로 합니다.',
   });
 }

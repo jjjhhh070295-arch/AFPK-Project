@@ -240,7 +240,15 @@ function HousingPanel({ goal, onChange }: { goal: FinancialGoal & { type: 'housi
         </label>
       </div>
       <LandPermitNotice 지역={d.지역} 유형={d.거래유형 === '매매' ? '매매' : d.거래유형} />
-      <HousingLookup goal={goal} onApply={(금액, source) => onChange({ ...goal, targetAmount: 금액, source })} />
+      <HousingLookup
+        goal={goal}
+        // 적용 버튼을 눌러야 금액이 바뀐다. 스냅샷도 함께 저장한다.
+        onApply={(금액, source, 스냅샷) =>
+          onChange({ ...goal, targetAmount: 금액, source, details: { ...d, 조회스냅샷: 스냅샷 } })
+        }
+        // 조회에서 고른 지역·단지·면적을 목표 상세에 그대로 반영한다 (입력 하나로 합침)
+        onDetail={patch => setDetail(patch)}
+      />
       <CommonFields goal={goal} set={patch => onChange({ ...goal, ...patch } as FinancialGoal)} />
     </>
   );
