@@ -10,6 +10,7 @@ import {
   STORAGE_KEY,
   STORAGE_KEY_V1,
   STORAGE_KEY_V2,
+  STORAGE_KEY_V3,
   migrateStored,
   serialize,
 } from '../client-migrate';
@@ -31,12 +32,15 @@ export function 읽기(): 저장결과 {
   try {
     const r = migrateStored(
       item(STORAGE_KEY),
+      item(STORAGE_KEY_V3),
       item(STORAGE_KEY_V2),
       item(STORAGE_KEY_V1),
       item(LEGACY_CHECKLIST_KEY),
     );
     if (r.migrated) {
       try {
+        // 변환 전 원본을 먼저 백업한다 — 되돌릴 수 있어야 한다.
+        if (r.backup) localStorage.setItem(r.backup.key, r.backup.raw);
         localStorage.setItem(STORAGE_KEY, serialize(r.clients));
       } catch {
         /* 저장이 막힌 환경 */

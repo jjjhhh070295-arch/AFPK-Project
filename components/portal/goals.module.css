@@ -429,3 +429,9 @@
   outline-offset: 2px;
   transition: outline-color .4s ease;
 }
+
+/* MoneyInput 이 쓰는 보조 문구·오류 (E4·E7) */
+.field small{display:block;font-weight:400;color:#8a97aa;font-size:10px;line-height:1.6;margin-top:6px}
+.field small[data-error]{color:#b33c3c}
+.field i{font-style:normal;font-size:10px;color:#8b9bb2;font-weight:400}
+.field>span{display:flex;align-items:center;justify-content:space-between;gap:8px}

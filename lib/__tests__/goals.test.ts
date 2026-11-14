@@ -15,6 +15,7 @@ import {
   migrateStored,
   normalizeClient,
   serialize,
+  type LegacyClientRecord,
 } from '../client-migrate';
 import {
   addCustomGoal,
@@ -42,7 +43,7 @@ import {
 } from '../goals';
 
 /** v1 고객 레코드 (goals 없음) */
-function v1Client(patch: Partial<Omit<ClientRecord, 'goals'>> = {}): Omit<ClientRecord, 'goals'> {
+function v1Client(patch: Partial<Omit<LegacyClientRecord, 'goals'>> = {}): Omit<LegacyClientRecord, 'goals'> {
   return {
     id: 'LP-2026-9001',
     name: '박OO · 이OO 부부',
@@ -60,7 +61,7 @@ function v1Client(patch: Partial<Omit<ClientRecord, 'goals'>> = {}): Omit<Client
   };
 }
 
-function storedV1(clients: Omit<ClientRecord, 'goals'>[]): string {
+function storedV1(clients: Omit<LegacyClientRecord, 'goals'>[]): string {
   return JSON.stringify({ version: 1, clients });
 }
 
@@ -241,16 +242,16 @@ describe('목표 → 입력값 동기화', () => {
 
 describe('v1 → v2 마이그레이션', () => {
   it('키 이름이 바뀌었다', () => {
-    expect(STORAGE_KEY).toBe('lifeplan.clients.v3');
+    expect(STORAGE_KEY).toBe('lifeplan.clients.v4');
     expect(STORAGE_KEY_V2).toBe('lifeplan.clients.v2');
     expect(STORAGE_KEY_V1).toBe('lifeplan.clients.v1');
     expect(LEGACY_CHECKLIST_KEY).toBe('lifeplan.checklist.v1');
-    expect(STORAGE_VERSION).toBe(3);
+    expect(STORAGE_VERSION).toBe(4);
   });
 
   it('v1 고객의 입력값·설정·체크리스트를 보존하고 목표를 추가한다', () => {
     const before = v1Client();
-    const result = migrateStored(null, null, storedV1([before]), null);
+    const result = migrateStored(null, null, null, storedV1([before]), null);
     expect(result.migrated).toBe(true);
     expect(result.error).toBeNull();
     expect(result.clients).toHaveLength(1);
@@ -277,7 +278,7 @@ describe('v1 → v2 마이그레이션', () => {
       input: { ...defaultInput, 자녀수: 0 },
       initialInput: { ...defaultInput, 자녀수: 0 },
     });
-    const result = migrateStored(null, null, storedV1([무자녀]), null);
+    const result = migrateStored(null, null, null, storedV1([무자녀]), null);
     const goals = result.clients[0]!.goals;
     expect(selectedGoals(goals).map(g => g.type).sort()).toEqual(['housing', 'marriage']);
     expect(findGoal(goals, 'childcare')!.selected).toBe(false);
@@ -285,7 +286,7 @@ describe('v1 → v2 마이그레이션', () => {
 
   it('기존 김OO 부부는 결혼·자녀·내 집 마련·노후가 선택된 상태로 변환되고 금액이 유지된다', () => {
     const { goals: _drop, ...example } = sampleClient();
-    const result = migrateStored(null, null, storedV1([example]), null);
+    const result = migrateStored(null, null, null, storedV1([example]), null);
     const after = result.clients.find(c => c.id === EXAMPLE_CLIENT_ID)!;
     expect(selectedGoals(after.goals).map(g => g.type).sort()).toEqual(['childcare', 'housing', 'marriage', 'retirement']);
     expect(findGoal(after.goals, 'marriage')!.targetAmount).toBe(50_000_000);
@@ -298,14 +299,14 @@ describe('v1 → v2 마이그레이션', () => {
 
   it('기존 고객을 지우거나 예시 고객 하나로 초기화하지 않는다', () => {
     const { goals: _drop, ...example } = sampleClient();
-    const result = migrateStored(null, null, storedV1([example, v1Client(), v1Client({ id: 'LP-2026-9002', name: '최OO 부부' })]), null);
+    const result = migrateStored(null, null, null, storedV1([example, v1Client(), v1Client({ id: 'LP-2026-9002', name: '최OO 부부' })]), null);
     expect(result.clients.map(c => c.id)).toEqual([EXAMPLE_CLIENT_ID, 'LP-2026-9001', 'LP-2026-9002']);
   });
 
   it('포털 이전 lifeplan.checklist.v1 체크 상태를 예시 고객 레코드로 옮긴다', () => {
     const { goals: _drop, ...example } = sampleClient();
     const legacy = JSON.stringify({ T1: true, T3: true, T5: false });
-    const result = migrateStored(null, null, storedV1([example, v1Client()]), legacy);
+    const result = migrateStored(null, null, null, storedV1([example, v1Client()]), legacy);
     const migratedExample = result.clients.find(c => c.id === EXAMPLE_CLIENT_ID)!;
     expect(migratedExample.checklist).toEqual({ T1: true, T3: true, T5: false });
     // 직접 등록한 고객에게는 옮기지 않는다 — 포털 이전에는 그 고객이 없었다
@@ -315,12 +316,12 @@ describe('v1 → v2 마이그레이션', () => {
   it('고객 레코드에 이미 있는 체크 상태가 포털 이전 값보다 우선한다', () => {
     const { goals: _drop, ...example } = sampleClient();
     const withCheck = { ...example, checklist: { T1: false } };
-    const result = migrateStored(null, null, storedV1([withCheck]), JSON.stringify({ T1: true, T4: true }));
+    const result = migrateStored(null, null, null, storedV1([withCheck]), JSON.stringify({ T1: true, T4: true }));
     expect(result.clients[0]!.checklist).toEqual({ T1: false, T4: true });
   });
 
   it('v1 자료가 없으면 예시 고객으로 시작하고 포털 이전 체크는 살린다', () => {
-    const result = migrateStored(null, null, null, JSON.stringify({ T1: true }));
+    const result = migrateStored(null, null, null, null, JSON.stringify({ T1: true }));
     expect(result.clients).toHaveLength(1);
     expect(result.clients[0]!.id).toBe(EXAMPLE_CLIENT_ID);
     expect(result.clients[0]!.checklist).toEqual({ T1: true });
@@ -330,15 +331,15 @@ describe('v1 → v2 마이그레이션', () => {
   it('마이그레이션을 여러 번 실행해도 목표가 중복되지 않는다', () => {
     const { goals: _drop, ...example } = sampleClient();
     const v1 = storedV1([example, v1Client()]);
-    const once = migrateStored(null, null, v1, JSON.stringify({ T1: true }));
+    const once = migrateStored(null, null, null, v1, JSON.stringify({ T1: true }));
 
     // 1) v2 로 저장한 결과를 다시 읽어도 같다
-    const twice = migrateStored(serialize(once.clients), null, v1, JSON.stringify({ T1: true }));
+    const twice = migrateStored(serialize(once.clients), null, null, v1, JSON.stringify({ T1: true }));
     expect(twice.clients).toEqual(once.clients);
     expect(twice.migrated).toBe(false);
 
     // 2) 같은 변환을 세 번 적용해도 목표 수·id 가 그대로다
-    const thrice = migrateStored(serialize(twice.clients), null, v1, JSON.stringify({ T1: true }));
+    const thrice = migrateStored(serialize(twice.clients), null, null, v1, JSON.stringify({ T1: true }));
     expect(thrice.clients).toEqual(once.clients);
     for (const client of thrice.clients) {
       expect(client.goals).toHaveLength(10);
@@ -362,7 +363,7 @@ describe('v1 → v2 마이그레이션', () => {
   it('잘못된 고객 한 건 때문에 전체 목록이 사라지지 않는다', () => {
     const { goals: _drop, ...example } = sampleClient();
     const broken = { ...v1Client({ id: 'LP-2026-9003' }), input: { ...defaultInput, 남편나이: -5 } as PersonaInput };
-    const result = migrateStored(null, null, storedV1([example, broken, v1Client()]), null);
+    const result = migrateStored(null, null, null, storedV1([example, broken, v1Client()]), null);
     expect(result.clients.map(c => c.id)).toEqual([EXAMPLE_CLIENT_ID, 'LP-2026-9001']);
     expect(result.error).toContain('고객 1명');
   });
@@ -384,7 +385,7 @@ describe('v1 → v2 마이그레이션', () => {
         source: { kind: 'market-lookup' as const, label: '국토교통부 아파트 매매 실거래가', url: 'https://www.data.go.kr/data/15126469/openapi.do', referenceDate: '2025-11~2026-10', checkedAt: '2026-11-09T01:00:00.000Z' },
       })),
     };
-    const reread = migrateStored(serialize([withLookup]), null, null, null);
+    const reread = migrateStored(serialize([withLookup]), null, null, null, null);
     const housing = findGoal(reread.clients[0]!.goals, 'housing')!;
     expect(housing.targetAmount).toBe(1_250_000_000);
     expect(housing.source).toEqual(withLookup.goals.find(g => g.type === 'housing')!.source);
@@ -393,7 +394,7 @@ describe('v1 → v2 마이그레이션', () => {
   it('서로 다른 고객의 목표가 섞이지 않는다', () => {
     const a = { ...v1Client({ id: 'LP-2026-9101' }) };
     const b = { ...v1Client({ id: 'LP-2026-9102', input: { ...defaultInput, 결혼비용: 31_000_000, 희망매매가: 700_000_000 }, initialInput: { ...defaultInput, 결혼비용: 31_000_000, 희망매매가: 700_000_000 } }) };
-    const result = migrateStored(null, null, storedV1([a, b]), null);
+    const result = migrateStored(null, null, null, storedV1([a, b]), null);
     const [ga, gb] = result.clients.map(c => c.goals);
     expect(findGoal(ga!, 'marriage')!.targetAmount).toBe(62_000_000);
     expect(findGoal(gb!, 'marriage')!.targetAmount).toBe(31_000_000);

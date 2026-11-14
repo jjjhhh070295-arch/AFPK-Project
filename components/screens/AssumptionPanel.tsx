@@ -2,7 +2,6 @@
 import { useId } from "react";
 
 import { assumptionOf, type PersonaInput } from "../../lib/data/persona";
-import { 신생아특례 } from "../../lib/calc/improve";
 import { formatKRW, formatPct } from "../../lib/format";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
@@ -23,16 +22,9 @@ type 필드 = {
   도움말: string;
 };
 
+// A5: 「남편 세전 연봉」 슬라이더는 `IncomeAdjust` 로 옮겼다 —
+// 솔로는 본인, 부부는 합산을 기본으로 두고 각자 상세 조정을 따로 제공한다.
 const 필드들: 필드[] = [
-  {
-    key: "남편세전연봉",
-    label: "남편 세전 연봉",
-    min: 30_000_000,
-    max: 100_000_000,
-    step: 1_000_000,
-    fmt: (v) => formatKRW(v),
-    도움말: "회사 규모를 바꿔야 할 만큼 올리면 임금 곡선도 함께 확인해야 합니다.",
-  },
   {
     key: "결혼비용",
     label: "결혼 비용",
@@ -211,16 +203,7 @@ export default function AssumptionPanel() {
           {필드들.slice(3).map((f) => (
             <Slider key={f.key} f={f} />
           ))}
-          <RateSlider
-            label="신생아 특례 대환 금리"
-            value={대환금리}
-            min={신생아특례.금리하한}
-            max={신생아특례.금리상한}
-            step={0.001}
-            onChange={set대환금리}
-            기본값={신생아특례.기본금리}
-            도움말={`특례 구간 ${formatPct(신생아특례.금리하한, 1)}~${formatPct(신생아특례.금리상한, 1)} 안에서 소득·자녀 수에 따라 정해집니다.`}
-          />
+          {/* A7·D4: 신생아 특례 대환 금리 슬라이더를 없앴다. */}
         </div>
       </div>
 

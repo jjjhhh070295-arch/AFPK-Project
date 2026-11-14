@@ -68,7 +68,8 @@ export function gemini설정읽기(env: Record<string, string | undefined> = pro
   if (인증키 === '') {
     return {
       사용가능: false,
-      사유: `${GEMINI_ENV.인증키} 환경변수가 없어 직접 질문하기는 준비 중입니다. 아래 미리 준비된 질문은 그대로 쓸 수 있어요.`,
+      // 어떤 환경변수가 필요한지는 .env.example 과 docs/VERIFICATION.md 15 에 있다.
+      사유: '「직접 질문하기」는 아직 준비 중입니다. 아래 미리 준비된 질문은 그대로 쓸 수 있어요.',
     };
   }
   return {

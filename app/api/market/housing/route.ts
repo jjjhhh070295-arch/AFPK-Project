@@ -46,6 +46,7 @@ import {
   type 등급결과,
 } from '@/lib/market/housing-fallback';
 import { fixtureXml } from '@/lib/market/housing-fixture';
+import { PortalError, 월가져오기, 요청시간제한 } from '@/lib/market/molit-source';
 import {
   TTL캐시,
   경과표기,
@@ -76,7 +77,6 @@ import {
 /** 요청마다 실행한다 — 조회 기준시각을 결과에 담아야 한다. */
 export const dynamic = 'force-dynamic';
 
-const 요청시간제한 = 8_000;
 
 function 오류(상태: number, 메시지: string, 안내?: string) {
   return Response.json({ 오류: 메시지, ...(안내 ? { 안내 } : {}) }, { status: 상태 });
@@ -86,7 +86,6 @@ function 오류(상태: number, 메시지: string, 안내?: string) {
 // 캐시
 // ---------------------------------------------------------------------------
 
-const 월캐시 = new TTL캐시<{ 거래: 실거래[]; 잘림: boolean }>(캐시수명.월);
 const 지수캐시 = new TTL캐시<월지수[]>(캐시수명.지수);
 /** 시군구 → R-ONE 분류(CLS_ID). 통계표가 바뀌지 않으면 변하지 않아 길게 둔다. */
 const 분류캐시 = new TTL캐시<string>(캐시수명.지수);
@@ -104,55 +103,8 @@ function 조건키(조건: 조회조건, 직거래제외: boolean): string {
 // 실거래 월별 조회
 // ---------------------------------------------------------------------------
 
-class PortalError extends Error {
-  constructor(public 코드: string, public 원문: string) {
-    super(`포털 오류 ${코드}`);
-  }
-}
-
-async function 월조회(지역코드: string, 계약월: string, 키: string): Promise<{ 거래: 실거래[]; 잘림: boolean }> {
-  const url = new URL(MOLIT_ENDPOINT);
-  url.searchParams.set('serviceKey', 키);
-  url.searchParams.set('LAWD_CD', 지역코드);
-  url.searchParams.set('DEAL_YMD', 계약월);
-  url.searchParams.set('pageNo', '1');
-  url.searchParams.set('numOfRows', String(상한.페이지크기));
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 요청시간제한);
-  let xml = '';
-  let ok = false;
-  let 상태 = 0;
-  try {
-    const res = await fetch(url, { signal: controller.signal, cache: 'no-store', headers: { Accept: 'application/xml' } });
-    ok = res.ok;
-    상태 = res.status;
-    // 상태만 보고 먼저 던지지 않는다 — 포털은 인증키 오류를 HTTP 403 +
-    // <returnReasonCode>30</returnReasonCode> 로 돌려준다 (VERIFICATION 10.3-1).
-    xml = await res.text();
-  } finally {
-    clearTimeout(timer);
-  }
-
-  const 판정 = 응답오류판정(xml, ok, 상태);
-  if (판정) {
-    if (판정.kind === 'portal') throw new PortalError(판정.코드, 판정.원문);
-    throw new Error(`상태 ${판정.상태}`);
-  }
-
-  const 전체 = 전체건수(xml);
-  return { 거래: 거래목록파싱(xml), 잘림: 전체 !== null && 전체 > 상한.페이지크기 };
-}
-
-/** 월 하나를 캐시에서 꺼내거나 받아 온다. */
-async function 월가져오기(지역코드: string, 월: string, 키: string): Promise<{ 거래: 실거래[]; 잘림: boolean }> {
-  const k = `${지역코드}:${월}`;
-  const 있는것 = 월캐시.get(k);
-  if (있는것) return 있는것;
-  const 받은것 = await 월조회(지역코드, 월, 키);
-  월캐시.set(k, 받은것);
-  return 받은것;
-}
+// 실거래 월별 조회·캐시는 `lib/market/molit-source.ts` 로 옮겼다 —
+// 단지명 자동완성 라우트가 **같은 월별 캐시**를 써야 호출 수가 두 배가 되지 않는다.
 
 // ---------------------------------------------------------------------------
 // 가격지수 (시점 보정)
@@ -231,7 +183,8 @@ async function 분류가져오기(
         ok: false,
         사유:
           `가격지수 응답에 지역이 ${분류들.length}개만 와서 시점 보정을 생략했습니다. ` +
-          `인증키가 서버에 전달되지 않아 샘플 응답을 받은 것으로 보입니다 — ${REB_ENV.인증키} 환경변수를 확인해 주세요.`,
+          // 샘플 응답(분류 20건 미만)은 서버 설정 문제다 — 상세는 docs/VERIFICATION.md 10.5.
+          '시점 보정 자료를 받지 못해 보정을 생략했습니다. 실거래 원값으로 보여 드립니다.',
       };
     }
     // 분류는 충분히 왔는데 그 지역이 없다 → 통계표가 그 지역을 담지 않는다.
@@ -302,7 +255,8 @@ export async function GET(request: NextRequest) {
       return 오류(
         503,
         '실거래가 조회 설정이 아직 끝나지 않았습니다.',
-        '공공데이터포털에서 아파트 매매 실거래가 API 활용신청 후 MOLIT_REAL_ESTATE_API_KEY 환경변수를 등록해 주세요.',
+        // 필요한 설정은 docs/VERIFICATION.md 10.3 과 .env.example 에 적어 두었다.
+        '금액을 직접 입력하면 설계를 이어갈 수 있습니다. 조회 설정은 관리자에게 문의해 주세요.',
       );
     }
     const 거래들 = 거래목록파싱(fixtureXml());
@@ -355,7 +309,7 @@ export async function GET(request: NextRequest) {
     }
     if (e instanceof PortalError) return 오류(502, 포털오류메시지(e.코드, e.원문), 수동안내());
     if (e instanceof Error && e.name === 'AbortError') {
-      return 오류(504, '공공데이터포털 응답이 늦어 조회를 멈췄습니다. 조회 기간을 줄이고 다시 시도해 주세요.', 수동안내());
+      return 오류(504, '실거래가 조회 응답이 늦어 멈췄습니다. 조회 기간을 줄이고 다시 시도해 주세요.', 수동안내());
     }
     return 오류(502, '실거래가를 불러오지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.', 수동안내());
   }

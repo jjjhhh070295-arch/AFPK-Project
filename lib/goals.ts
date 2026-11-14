@@ -58,12 +58,34 @@ export type ChildcareDetails = {
   월양육비: number | null;
 };
 
-/** 내 집 마련 */
+/**
+ * 내 집 마련.
+ *
+ * `조회스냅샷` 은 「목표에 적용」을 누른 시점의 조회 조건과 근거다. 제출용 출력이
+ * 같은 조건을 재현할 수 있어야 하므로 금액만 저장하지 않는다 (로드맵 9쪽).
+ */
 export type HousingDetails = {
   지역: string;
   단지: string;
   전용면적: number | null;
   거래유형: '매매' | '전세' | '월세';
+  조회스냅샷?: HousingLookupSnapshot | null;
+};
+
+export type HousingLookupSnapshot = {
+  지역코드: string;
+  지역: string;
+  단지: string;
+  주소: string;
+  전용면적: number | null;
+  금액: number;
+  기준: string;
+  tier: string;
+  등급: string;
+  거래기간: string;
+  표본수: number;
+  조회시각: string;
+  보정기준월: string | null;
 };
 
 /** 자동차 구매 */
@@ -262,7 +284,7 @@ function detailsFor(type: FinancialGoalType): FinancialGoal['details'] {
     case 'childcare':
       return { 자녀수: null, 출산예정연도: [], 월양육비직접설정: false, 월양육비: null };
     case 'housing':
-      return { 지역: '', 단지: '', 전용면적: null, 거래유형: '매매' };
+      return { 지역: '', 단지: '', 전용면적: null, 거래유형: '매매', 조회스냅샷: null };
     case 'vehicle':
       return { 구분: '중고차', 제조사: '', 대표차명: '', 모델: '', 연식: null, 예상가격: null };
     default:
@@ -417,7 +439,17 @@ export function applyGoalsToInput(input: PersonaInput, goals: FinancialGoal[]): 
 
   const childcare = findGoal(goals, 'childcare');
   if (childcare?.selected && childcare.type === 'childcare') {
-    const { 자녀수, 출산예정연도 } = childcare.details;
+    const { 자녀수, 출산예정연도, 월양육비직접설정, 월양육비 } = childcare.details;
+    /*
+     * 월 양육비 우선순위: **자녀별 입력 > 재무목표의 직접 설정 > 연령별 표.**
+     *
+     * `input.자녀월양육비` 는 가구 모델의 자녀별 값이 투영된 결과다. 그 값이 이미
+     * 있으면 목표 설정값으로 덮지 않는다 — 두 입력칸이 서로를 덮어쓰면 어느 값이
+     * 쓰였는지 화면에서 알 수 없다.
+     */
+    if (next.자녀월양육비 === null && 월양육비직접설정 && 월양육비 !== null && Number.isFinite(월양육비)) {
+      set('자녀월양육비', 월양육비);
+    }
     if (자녀수 !== null && Number.isInteger(자녀수)) set('자녀수', 자녀수);
     const [첫째, 둘째] = 출산예정연도;
     if (첫째 !== null && 첫째 !== undefined && Number.isFinite(첫째)) set('첫째출생연도', 첫째);

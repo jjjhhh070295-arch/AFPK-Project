@@ -108,7 +108,7 @@
 
 - 개발 모드(`npm run dev`): 프로세스별 임시 임의 키를 쓰고 콘솔에 경고 1회.
   로컬 미리보기는 계속 되지만 서버를 재시작하면 로그인이 풀린다.
-- 운영(production): **로그인을 막고** 로그인 화면에 「서버 설정 필요」와 생성 방법을 안내한다.
+- 운영(production): **로그인을 막고** 로그인 화면에 「서버 설정 필요」를 안내한다. 화면 문구에는 키 이름·생성 명령을 적지 않는다 — 운영자용 기술 안내는 서버 콘솔 경고와 README 에만 둔다.
   추측 가능한 키로 세션을 발급하는 것보다 로그인을 막는 쪽이 안전하고, 인스턴스마다 다른
   임의 키 때문에 **심사 중 임의 로그아웃**이 나는 상황을 애매하게 넘기지 않는다.
   공개 예시 경로 `/demo` 는 세션을 쓰지 않으므로 이 상태에서도 열린다.
@@ -132,7 +132,36 @@
   없으면 `lib/data` 와 `docs/VERIFICATION.md` 를 기준으로 작업한다 — 필요한 값은 전부
   옮겨져 있고 각 값에 원본 셀 주소가 주석으로 남아 있다.
 
+## 6-1. 고객 일반화 (2026-11-14, 브랜치 `feat/household-generalization`)
+
+예시 고객(남편 직장인 + 교원 아내 예비부부) 전제를 **고객 입력 기반 설계**로 바꿨다.
+단계별 기록은 `docs/CHANGE-LOG-generalization.md`, 대표 사례 수치는
+`docs/CASE-NUMBERS.md`, AI 검증은 `docs/AI-VERIFICATION-LOG.md` 에 있다.
+
+| 무엇 | 어디 |
+|---|---|
+| 가구 모델 (1~2인 구성원·자녀·자산·부채·생활비·주거·결혼) | `lib/household/types.ts` |
+| 하나의 계산 결과 `PlanResult` | `lib/household/plan-result.ts` |
+| 정책 프로필 `team-2026.1` (공통 가정 잠금) | `lib/household/policy.ts` |
+| 만원 입력 계약 (80.7 → 807,000) | `lib/money.ts`, `components/ui/MoneyInput.tsx` |
+| 공유 등록·수정 폼 | `components/portal/HouseholdForm.tsx` |
+| 단지명 자동완성 | `app/api/market/apartments/route.ts` |
+| 계산 가능한 FAQ 6개 | `lib/household/faq.ts` |
+| AI 사실 목록·대상 검증 | `lib/advisor-facts.ts` |
+| 검수 가구 T1~T8 (테스트 전용) | `lib/__tests__/fixtures/households.ts` |
+
+- 저장 버전 **v4** (`lifeplan.clients.v4`). v3→v4 변환은 멱등이고 변환 전 원본을
+  `lifeplan.clients.backup.v3` 에 남긴다.
+- 엑셀 대조 46건과 김OO 기준값 10항목은 **그대로 통과한다.**
+- 바뀐 것: 월 배분 기준이 첫해 여유(1,495,996원) → **10년 유지 가능액(798,106원)**.
+  원인과 전·후는 CHANGE-LOG 2단계 표에 있다.
+- 신생아 특례 대환은 탭·슬라이더·FAQ·리포트·기본 계산에서 모두 제거했다 (D4).
+  자격 판단 모듈(`lib/calc/improve.ts`)만 남기고 호출하지 않는다.
+
 ## 7. 남은 일 (우선순위 순)
+0. **Supabase SQL 실행** — `supabase/migrations/0002_household_schema.sql` 을 SQL Editor 에
+   붙여 실행한다. 백업 테이블·제출 사례 지정·인덱스만 추가하며 **코드가 자동 실행하지 않는다.**
+   실행 전에도 앱은 동작한다(읽을 때 변환한다). RLS 설정은 바꾸지 않는다
 1. **Vercel 환경변수 `LIFEPLAN_SESSION_SECRET` 등록** — 미설정이면 이제 운영에서 **로그인이
    막힌다**(의도된 동작). 공개 예시 경로 `/demo` 는 열리므로 심사 동선 자체는 끊기지 않지만,
    고객 등록·수정을 보여주려면 반드시 등록해야 한다. 가장 짧고 효과가 크다
@@ -145,6 +174,7 @@
 7. 제출 전: 본문·부록을 Word에서 열어 쪽수 확인 후 PDF 저장
 
 ### 끝난 일
+- 고객 일반화 0~6단계 (가구 모델·계산 단일화·화면 연결·만원 입력·단지 검색·검수) — 2026-11-14
 - 심사위원용 공개 예시 경로 `/demo` (5-1-1) — 2026-11-09
 - `LIFEPLAN_SESSION_SECRET` 길이 검증과 운영 차단 (5-2) — 2026-11-09
 - `docs/SPEC.md`·`VERIFICATION.md` 에 포털·인증·공개 예시 경로 기록 — 2026-11-09

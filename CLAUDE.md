@@ -21,7 +21,16 @@ AFPK 영 플래너 챌린지 2026 출품 웹앱. 가상 고객 「김OO 부부�
 
 - 로그인은 서버 인증이다. `lib/auth.ts` 가 HMAC-SHA256 서명 쿠키 `lifeplan_session`(httpOnly, 8시간)을 발급하고, `app/clients/layout.tsx` 가 서버에서 세션을 확인해 없으면 `/login` 으로 redirect 한다. 브라우저 저장 기반 가짜 로그인이 아니다.
 - 고객 자료는 서버에 저장되지 않는다. `lib/client-store.ts` 가 브라우저 `localStorage` 에만 넣는다. 따라서 이 로그인은 데이터 보호가 아니라 **동선 게이트**다.
-- 6단계 화면 본체는 `components/preview/PersonaPreview.tsx`, 단계별 화면은 `components/screens/`, 공통 계산 결과는 `components/PlanContext.tsx` → `lib/plan.ts` 의 `calculatePlan`.
+- 6단계 화면 본체는 `components/preview/PersonaPreview.tsx`, 단계별 화면은 `components/screens/`.
+- **공통 계산 결과는 `components/PlanContext.tsx` → `lib/household/plan-result.ts` 의 `calculateHouseholdPlan` 하나다.**
+  화면·FAQ·AI·리포트가 그 결과(`plan`)만 읽는다. 화면에서 `현금흐름()`·`주거조달()`·`calculatePlan()` 을 다시 부르지 않는다.
+- 사람이 고치는 모델은 가구 모델(`lib/household/types.ts` 의 `HouseholdPlanInput`)이고,
+  엔진 입력(`PersonaInput`)은 `lib/household/project.ts` 가 **한 방향으로** 투영한다.
+  입력을 바꿀 때는 `lib/household/sync.ts` 의 `가구반영` 을 거친다 — 두 모양이 어긋나면 다음 저장에서 되돌려진다.
+- 금액 입력은 `components/ui/MoneyInput.tsx`(만원 입력 · 정수 원 저장)를 쓴다.
+  `type="number"` + `step` 은 쓰지 않는다 — 80.7만원이 거부됐던 결함의 원인이다.
+- 저장 버전은 `lifeplan.clients.v4` 다. 마이그레이션은 멱등이고 변환 전 원본을 백업 키에 남긴다.
+- 신생아 특례 대환은 **어디서도 호출하지 않는다** (팀 결정 D4). `lib/calc/improve.ts` 는 자격 판단 모듈로만 남긴다.
 
 ### 공개 예시 경로 `/demo` — 건드릴 때 지킬 것
 

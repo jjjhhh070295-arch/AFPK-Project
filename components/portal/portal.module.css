@@ -3,3 +3,53 @@
 @media(max-width:700px){.header{height:74px}.header>div{padding:0 20px}.brand b{font-size:15px}.brand>span{width:30px;height:30px;font-size:24px}.header nav{gap:14px;font-size:11px}.header nav .primary,.header nav .secondary{font-size:11px;padding:9px 12px}.accountName{display:none}.home{padding:0 22px}.hero{grid-template-columns:1fr;padding:42px 0;gap:35px}.hero h1{font-size:43px;letter-spacing:-2px}.heroCopy>p{font-size:13px}.heroActions{margin:27px 0}.heroActions .primary{font-size:12px;padding:13px 17px}.heroActions .textLink{font-size:11px}.heroVisual{min-height:380px}.planIllustration{padding:22px}.planIllustration h2{font-size:22px}.floatingNote{bottom:45px;right:10px;padding:12px}.heroFoot{display:none}.journey{grid-template-columns:1fr;gap:20px;padding:35px 0 45px}.journey h2{font-size:27px}.journey p{font-size:12px}.homeCta{padding:25px;align-items:flex-start;flex-direction:column;margin-bottom:30px}.homeCta h2{font-size:21px;line-height:1.6}.homeCta p{line-height:1.9}.siteFooter{margin:0 22px;flex-wrap:wrap;font-size:9px}.siteFooter>span:last-child{width:100%}.loginPage{display:block;margin:35px auto;padding:0 20px;max-width:470px}.loginIntro{display:none}.loginCard{padding:27px 23px}.page{padding:30px 20px 50px}.pageTitle{align-items:flex-start;flex-direction:column;gap:14px}.pageTitle h1{font-size:29px}.summaryStrip>div{padding:0 15px}.summaryStrip strong{font-size:22px}.summaryStrip span{font-size:10px}.summaryStrip small{font-size:9px}.listToolbar{padding:18px;gap:15px;align-items:flex-start;flex-direction:column}.search{max-width:none}.clientRow{padding:20px 18px;grid-template-columns:1fr;gap:18px}.clientMeta{display:none}.rowLinks{justify-content:flex-end}.formLayout{display:block}.formAside{display:none}.formSection{padding:23px 18px}.fieldGrid{grid-template-columns:1fr;gap:20px}.formActions{flex-wrap:wrap}.formActions .primary{font-size:12px}.customerNav>span{width:100%;margin-left:0}.pageTitle p{font-size:12px}}
 .header nav>a,.header nav button{white-space:nowrap}.brand{flex-shrink:0}
 @media(max-width:360px){.header>div{padding:0 12px;gap:10px}.header nav{gap:10px}.brand b{font-size:13px}.brand>span{width:27px;height:27px}.header nav .primary,.header nav .secondary{padding:8px;font-size:10px;gap:6px}.brand small{font-size:8px}}
+
+/* --- 가구 입력 폼 (HouseholdForm) --- */
+.subCard{border:1px solid #e4ebf4;border-radius:10px;padding:22px;margin-bottom:18px;background:#fcfdff}
+.subCard h3{font-size:14px;font-weight:600;color:#23456f;margin-bottom:16px}
+.subHead{font-size:12px;font-weight:600;color:#5b7598;margin-bottom:12px;letter-spacing:.3px}
+.rowCard{border:1px solid #e9eef6;border-radius:9px;padding:18px;margin-bottom:14px;background:#fff}
+.rowFoot{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:11px;color:#7086a5}
+.rowFoot>button{margin-left:auto}
+.checkRow{display:flex;gap:8px;align-items:center;font-size:11px;color:#5f7593;font-weight:500}
+.checkRow input{width:15px;height:15px;accent-color:#3269ed}
+/* 가로 스크롤 wrapper — 좁은 화면에서 표가 페이지를 넘치지 않게 한다.
+   max-width·min-width 가 없으면 min-width 를 가진 표가 부모를 밀어 페이지에
+   가로 스크롤이 생긴다 (390px 에서 559px 로 넘쳤다). */
+.scrollTableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;min-width:0}
+.assumptionTable{width:100%;border-collapse:collapse;font-size:11px;min-width:520px}
+.assumptionTable th,.assumptionTable td{text-align:left;padding:9px 10px;border-bottom:1px solid #edf1f7;vertical-align:top}
+.assumptionTable th{color:#6b80a0;font-weight:600;background:#f8fafd;white-space:nowrap}
+.assumptionTable td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}
+.fieldLabel small[data-error]{color:#b33c3c}
+@media(max-width:700px){.subCard{padding:16px}.rowCard{padding:14px}.rowFoot>button{margin-left:0}
+/* 좁은 화면에서는 표 최소 폭을 줄이고, 넘치는 만큼만 가로로 스크롤한다 */
+.assumptionTable{min-width:420px;font-size:10.5px}
+.assumptionTable th,.assumptionTable td{padding:7px 8px}
+.formSection{overflow-x:hidden}
+}
+
+/* --- 고객관리 (C2·C3) --- */
+.toolbarControls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.sortLabel{display:flex;gap:8px;align-items:center;font-size:11px;color:#6b7f9c;font-weight:600}
+.sortLabel select{border:1px solid #dce4ef;background:#f7f9fc;border-radius:7px;padding:9px 11px;font-size:12px;color:#23436b}
+.tagSmall{font-size:9px;color:#8191a8;background:#f1f4f9;padding:3px 6px;border-radius:4px;margin-left:7px;vertical-align:middle;font-weight:500}
+.submissionCard{border:1px solid #cfdcf4;background:linear-gradient(135deg,#f6f9ff,#fff);border-radius:12px;padding:26px;margin-bottom:24px}
+.submissionTop h2{font-size:21px;font-weight:650;margin:10px 0 8px;letter-spacing:-.6px}
+.submissionTop p{font-size:11px;color:#8290a4}
+.submissionStats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:22px 0 20px;padding:18px 0;border-top:1px solid #e4ebf6;border-bottom:1px solid #e4ebf6}
+.submissionStats dt{font-size:10px;color:#8290a4;margin-bottom:7px}
+.submissionStats dd{font-size:17px;font-weight:600;color:#23456f;font-variant-numeric:tabular-nums}
+.submissionActions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.submissionHint{font-size:10px;color:#93a0b2;margin-left:auto}
+.clientRow{grid-template-columns:1.8fr 1fr 1fr .8fr auto}
+@media(max-width:1000px){.clientRow{grid-template-columns:1.5fr 1fr auto}.submissionStats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){.submissionCard{padding:18px}.submissionStats{grid-template-columns:1fr 1fr;gap:14px}.submissionHint{margin-left:0;width:100%}.toolbarControls{width:100%}.sortLabel select{flex:1}}
+
+/* 모바일(390px)에서도 자산·상담일을 숨기지 않는다 — 가로 1칸으로 쌓는다 (14쪽 검사). */
+@media(max-width:700px){
+.clientRow{grid-template-columns:1fr;gap:14px}
+.clientMeta{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:10px;border-top:1px dashed #eef1f6}
+.clientMeta small{margin-bottom:0}
+.rowLinks{justify-content:flex-start;flex-wrap:wrap;gap:12px}
+}

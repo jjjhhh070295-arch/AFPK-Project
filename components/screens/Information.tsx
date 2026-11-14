@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { assumptionOf, type PersonaInput } from "../../lib/data/persona";
 import { 고객확인항목 } from "../../lib/data/checklist";
-import { goalDetailText, goalLabel, goalStatusLabel, goalTargetLabel, priorityLabel, selectedGoals, 반영전 } from "../../lib/goals";
+import { goalDetailText, goalLabel, goalTargetLabel, priorityLabel, selectedGoals, 반영전 } from "../../lib/goals";
 import {
   가계동향전체가구월평균소비지출,
   생활비소계,
@@ -16,6 +16,7 @@ import { 연도별소득 } from "../../lib/calc/income";
 import { formatKRW, formatMan, formatPct } from "../../lib/format";
 import { usePlan } from "../PlanContext";
 import AssumptionPanel from "./AssumptionPanel";
+import IncomeAdjust from "./IncomeAdjust";
 import s from "../preview/preview.module.css";
 import u from "../ui/ui.module.css";
 import Heading from "../ui/Heading";
@@ -67,6 +68,7 @@ export default function Information() {
   return (
     <>
       <div className={s.actions}><span>{client.name}의 입력한 재무정보입니다.</span>{readOnly ? <span className={s.muted}>읽기 전용 데모 — 아래 가정값은 바꿔 볼 수 있지만 저장되지 않습니다.</span> : <Link className={s.primary} href={`/clients/${client.id}/edit`}>전체 재무정보 수정</Link>}</div>
+      <IncomeAdjust />
       <AssumptionPanel />
 
       <div className={s.steps}>
@@ -374,9 +376,9 @@ export default function Information() {
             {선택목표.map((goal, i) => (
               <div key={goal.id}>
                 <span className={s.eyebrow}>{String(i + 1).padStart(2, "0")}</span>
-                <h3 style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  {goalLabel(goal)} <StatusBadge status={goalStatusLabel(goal)} />
-                </h3>
+                {/* A6: 확정/설계 중/미확정 장식 라벨을 없앴다. 계산 반영 여부와
+                    미입력 안내는 아래에 그대로 남긴다. */}
+                <h3 style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>{goalLabel(goal)}</h3>
                 <p>
                   {goalTargetLabel(goal)} · 우선순위 {priorityLabel[goal.priority]}
                   <br />

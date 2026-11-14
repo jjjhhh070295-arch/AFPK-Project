@@ -21,7 +21,9 @@ export const sources: Source[] = [
   { id: "S12", 제목: "HF·HUG·SGI 전세대출 보증 비교", url: "https://econo-life.com/hf-hug-sgi-jeonse-loan-2026/", 확인일 },
   { id: "S13", 제목: "HUG·SGI 한도", url: "https://www.xn--vj4b13a.com/real-estate/jeonse-loan-hug-sgi-guide/", 확인일 },
   { id: "S14", 제목: "신혼부부 버팀목 요건", url: "https://wikidocs.net/blog/@Insight_Lab/26391/", 확인일 },
-  { id: "S15", 제목: "신생아 특례 버팀목", url: "https://www.xn--vj4b13a.com/real-estate/newborn-special-bujimok-loan/", 확인일 },
+  // S15(신생아 특례 버팀목)는 **삭제했다.** 팀 결정 D4 로 특례를 화면·계산·FAQ 에서
+  // 모두 뺐으므로 어떤 화면도 인용하지 않는다. 쓰지 않는 자료를 출처 목록에 남기면
+  // 「이 설계가 특례를 반영했다」고 읽힌다.
   { id: "S16", 제목: "스트레스 DSR 3단계", url: "https://www.blockmedia.co.kr/archives/909908", 확인일 },
   { id: "S17", 제목: "상증법 제53조의2 혼인·출산 공제", url: "https://korea.legal/wiki/%ec%83%81%ec%86%8d%ec%84%b8-%eb%b0%8f-%ec%a6%9d%ec%97%ac%ec%84%b8%eb%b2%95-%ec%a0%9c53%ec%a1%b0%ec%9d%982/", 확인일 },
   { id: "S18", 제목: "퇴직연금 중도인출 사유", url: "https://kbthink.com/retirement-pension/early-withdrawal.html", 확인일 },

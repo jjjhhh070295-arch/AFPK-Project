@@ -31,10 +31,14 @@ export const SESSION_SECRET_ENV = 'LIFEPLAN_SESSION_SECRET';
 /** 서명 키 최소 길이. 32바이트(hex 64자) 권장이며 32자 미만은 거부한다. */
 export const MIN_SESSION_SECRET_LENGTH = 32;
 
+/**
+ * 로그인 화면에 띄우는 문구. 고객·플래너가 읽는 글이므로 설정 이름이나 명령을 적지
+ * 않는다. 운영자가 볼 기술 안내는 `secretWarning()`(서버 콘솔)과 README·.env.example
+ * 에 있다 — 필요한 것은 32바이트 이상의 임의 문자열 한 개다.
+ */
 export const SESSION_SETUP_MESSAGE =
-  `서버 설정 필요 — 세션 서명 키(${SESSION_SECRET_ENV})가 등록되지 않았거나 ${MIN_SESSION_SECRET_LENGTH}자 미만입니다. ` +
-  '배포 환경변수에 32바이트 이상의 임의 문자열을 등록한 뒤 다시 시도해 주세요. ' +
-  '만드는 방법: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"';
+  '서버 설정 필요 — 지금은 로그인할 수 없습니다. 서버 보안 설정이 아직 끝나지 않았습니다. ' +
+  '관리자에게 문의해 주세요. 계정 없이 볼 수 있는 예시 화면은 그대로 열립니다.';
 
 export type SecretCheck =
   | { ok: true; key: string }

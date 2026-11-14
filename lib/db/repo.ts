@@ -7,7 +7,7 @@
  * 서버에서만 쓴다.
  */
 
-import { normalizeClient } from '../client-migrate';
+import { normalizeClient, 예시고객기본값 } from '../client-migrate';
 import type { ClientRecord } from '../plan';
 import { 비밀번호확인 } from './password';
 import { eq, fetchTransport, type DB설정, type Transport } from './supabase';
@@ -67,8 +67,11 @@ export function makeRepo(설정: DB설정, transport: Transport = fetchTransport
       const out: ClientRecord[] = [];
       for (const row of 행들(res.body)) {
         // DB 자료도 그대로 믿지 않고 기존 검증·변환을 거친다.
+        // 예시 고객은 `/demo` 와 같은 기본값이 되도록 한 번 더 보정한다 —
+        // seed 레코드가 낡아도 두 경로의 설계가 갈리지 않게 한다.
         const client = normalizeClient(row.record);
-        if (client) out.push(client);
+        const 저장버전 = (row.record as { schemaVersion?: unknown } | null)?.schemaVersion;
+        if (client) out.push(예시고객기본값(client, typeof 저장버전 === 'number' ? 저장버전 : undefined));
       }
       return out;
     },

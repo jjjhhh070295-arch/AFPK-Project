@@ -3,7 +3,6 @@
 import { 적용규제칩, regulations, v5반영예정 } from "../../lib/data/regulations";
 import LandPermitNotice from "../ui/LandPermitNotice";
 import { 주택지역 } from "../../lib/goals";
-import { 신생아특례 } from "../../lib/calc/improve";
 import {
   노후계산식설명,
   노후기준,
@@ -16,10 +15,12 @@ import {
   은퇴후생활비비율,
   연금세액공제한도,
   퇴직연금기본,
+  패널주거포함,
 } from "../../lib/calc/retirement";
 import type { ScenarioKey } from "../../lib/calc/housing";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
 import { 공무원기준소득월액 } from "../../lib/data/pension";
+import { 노후생활비참고값, 노후참고생활비 } from "../../lib/household/policy";
 import { usePlan } from "../PlanContext";
 import CashflowChart from "../charts/CashflowChart";
 import RetirementChart from "../charts/RetirementChart";
@@ -43,10 +44,6 @@ export default function Compare() {
     cashflow,
     selected,
     select,
-    대환적용,
-    set대환적용,
-    대환금리,
-    set대환금리,
     투자수익률,
     set투자수익률,
     노후충격,
@@ -69,10 +66,13 @@ export default function Compare() {
     연금override,
     set연금override,
     client,
+    readOnly,
   } = usePlan();
 
-  const { 개선, 노후, 선택노후, 적립, 적자, 결론 } = result;
+  const { 노후, 선택노후, 적립, 적자, 결론 } = result;
   const 은퇴직전 = 은퇴직전생활비(input);
+  // 1인 가구에 부부 참고값을 쓰지 않는다 (E3 완료 조건).
+  const 가구기준 = input.가구인원 >= 2 ? ("부부" as const) : ("1인" as const);
 
   return (
     <>
@@ -201,72 +201,9 @@ export default function Compare() {
         </details>
       </section>
 
-      {/* 개선안 */}
-      <section className={s.panel}>
-        <Heading tag="IMPROVEMENT" title="개선안 — 신생아 특례 버팀목 대환">
-          <label className={u.toggleRow}>
-            <input type="checkbox" checked={대환적용} onChange={(e) => set대환적용(e.target.checked)} />
-            설계안에 포함
-          </label>
-        </Heading>
-
-        <p className={s.note} style={{ marginBottom: 14 }}>
-          {개선.적용가능 ? (
-            <>
-              {개선.사유} 첫째 출산({개선.대환연도}) 이후 대환할 수 있습니다.
-            </>
-          ) : (
-            <>
-              <StatusBadge status="적용 불가" /> {개선.사유}
-            </>
-          )}
-          <InfoTip
-            label="2년 내 출산한 무주택 세대주, 보증금 수도권 5억 이하, 한도 2.4억 원이 요건입니다."
-            sources={["S15"]}
-          />
-        </p>
-
-        <div className={u.slider}>
-          <div>
-            <span>
-              가정 금리 — 특례 구간 {formatPct(신생아특례.금리하한, 1)} ~ {formatPct(신생아특례.금리상한, 1)}
-            </span>
-            <b>{formatPct(대환금리, 2)}</b>
-          </div>
-          <input
-            type="range"
-            min={신생아특례.금리하한}
-            max={신생아특례.금리상한}
-            step={0.001}
-            value={대환금리}
-            onChange={(e) => set대환금리(Number(e.target.value))}
-            aria-label="신생아 특례 대환 금리"
-          />
-        </div>
-
-        <div className={s.three}>
-          {개선.변화.map((v) => (
-            <div key={v.연도}>
-              <span className={s.eyebrow}>{v.연도}년 월 여유</span>
-              <h3 className={v.이후월여유 < 0 ? u.neg : u.pos}>{formatMan(v.이후월여유)}</h3>
-              <p>
-                대환 전 {formatMan(v.이전월여유)} → <b className={u.pos}>+{formatMan(v.차이)}</b>
-              </p>
-            </div>
-          ))}
-          <div>
-            <span className={s.eyebrow}>연 이자 절감</span>
-            <h3 className={u.pos}>{formatKRW(개선.연이자절감)}</h3>
-            <p>
-              대환액 {formatKRW(개선.대환금액)} × 금리차 {formatPct(input.전세대출금리 - 대환금리, 2)}
-            </p>
-          </div>
-        </div>
-
-        <p className={s.note}>
-          금리는 소득·자녀 수에 따라 달라지는 <b>가정값</b>입니다. {신생아특례.비고}
-        </p>
-      </section>
+      {/* A7·D4: 「개선안 — 신생아 특례 버팀목 대환」 탭·슬라이더를 없앴다.
+          기본 계산에서도 특례 혜택을 더하지 않는다. 자격 판단 모듈
+          (lib/calc/improve.ts) 은 코드에 남아 있지만 어디서도 부르지 않는다. */}
 
       {/* 노후 패널 */}
       <section className={s.panel}>
@@ -326,33 +263,76 @@ export default function Compare() {
           </div>
         </div>
 
+        {/* E3: 「노후 생활비 참고값」 — 1인/부부가 가구 인원으로 갈리고,
+            자료연도(2024)와 주관적 필요액이라는 점을 함께 적는다. */}
         <p className={s.note} style={{ marginBottom: 18 }}>
-          필요 생활비 기준 — <b>모두 2026년 실질 가치</b>입니다.{" "}
+          필요 생활비 기준 —{" "}
           {생활비방식 === "직전70" ? (
             <>
-              은퇴 직전({은퇴직전.연도}년) 생활비 월 {formatMan(은퇴직전.금액실질 / 12)}의{" "}
+              은퇴 직전({은퇴직전.연도}년) 생활비 월 {formatMan(은퇴직전.금액실질 / 12)}(2026년 실질)의{" "}
               {formatPct(은퇴후생활비비율, 0)} = <b>월 {formatMan((은퇴직전.금액실질 * 은퇴후생활비비율) / 12)}</b>{" "}
               <small className={u.muted}>
                 (명목 월 {formatMan((은퇴직전.금액 * 은퇴후생활비비율) / 12)}, {은퇴직전.연도}년)
               </small>
+              . 이 방식은 주거비가 들어 있지 않아 주거비를 따로 더합니다.
             </>
           ) : (
             <>
-              국민노후보장패널 부부 {생활수준} <b>월{" "}
-              {formatMan(생활수준 === "적정" ? 노후기준.적정월생활비 : 노후기준.최소월생활비)}</b>
+              노후 생활비 참고값 — {가구기준} {생활수준}{" "}
+              <b>월 {formatMan(노후참고생활비(가구기준, 생활수준))}</b>{" "}
+              <small className={u.muted}>(자료연도 {노후생활비참고값.자료연도}년 가격)</small>. 참고값에 포함된 주거분{" "}
+              {formatPct(패널주거포함.비율, 1)}를 뺀 뒤 선택한 주거안의 실제 주거비를 더합니다.
             </>
           )}
           <InfoTip
-            label={`두 방식 모두 주거비는 따로 더합니다. 2026년 실질로 보면 「은퇴 직전 70%」(월 ${(
-              (은퇴직전.금액실질 * 은퇴후생활비비율) /
-              12 /
-              10_000
-            ).toFixed(1)}만)가 패널 적정(월 ${(노후기준.적정월생활비 / 10_000).toFixed(
-              1,
-            )}만)보다 낮습니다. 기본값은 이 가구의 실제 소비 수준을 따르는 「은퇴 직전 70%」입니다.`}
+            label={`${노후생활비참고값.설명} ${노후생활비참고값.주거비주의} ${패널주거포함.처리} 주거 포함분은 이 서비스의 생활비 비목 표에서 계산했습니다 — ${패널주거포함.분자.toLocaleString()}원 ÷ ${패널주거포함.분모.toLocaleString()}원 = ${(패널주거포함.비율 * 100).toFixed(1)}%.`}
             sources={[노후기준.출처id]}
           />
         </p>
+
+        <div className={s.three} style={{ marginBottom: 18 }}>
+          {(["최소", "적정"] as const).map((수준) => (
+            <div key={수준}>
+              <span className={s.eyebrow}>
+                {가구기준} {수준}
+              </span>
+              <h3>{formatMan(노후참고생활비(가구기준, 수준))}</h3>
+              <p>
+                {노후생활비참고값.자료연도}년 가격 · 주관적 필요 생활비
+                {!readOnly && (
+                  <>
+                    <br />
+                    <button
+                      type="button"
+                      className={s.badge}
+                      onClick={() => {
+                        set생활비방식("패널");
+                        set생활수준(수준);
+                      }}
+                    >
+                      이 값으로 계산
+                    </button>
+                  </>
+                )}
+              </p>
+            </div>
+          ))}
+          <div>
+            <span className={s.eyebrow}>이 가구의 실제 소비 기준</span>
+            <h3>{formatMan((은퇴직전.금액실질 * 은퇴후생활비비율) / 12)}</h3>
+            <p>
+              은퇴 직전 생활비의 {formatPct(은퇴후생활비비율, 0)} · 2026년 실질
+              {!readOnly && (
+                <>
+                  <br />
+                  <button type="button" className={s.badge} onClick={() => set생활비방식("직전70")}>
+                    이 값으로 계산
+                  </button>
+                </>
+              )}
+            </p>
+          </div>
+        </div>
 
         {/* 공적연금 추정 */}
         <div className={s.grid} style={{ gap: "0 32px" }}>

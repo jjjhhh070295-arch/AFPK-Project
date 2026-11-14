@@ -45,7 +45,9 @@ describe('설정 — 키가 없으면 기능을 끈다', () => {
     const r = gemini설정읽기({});
     expect(r.사용가능).toBe(false);
     if (!r.사용가능) {
-      expect(r.사유).toContain(GEMINI_ENV.인증키);
+      // 화면에 보이는 사유에는 환경변수 이름을 적지 않는다
+      expect(r.사유).not.toContain(GEMINI_ENV.인증키);
+      expect(r.사유).not.toContain('환경변수');
       expect(r.사유).toContain('준비 중');
       // 규칙 기반 답변은 계속 쓸 수 있다고 알려준다
       expect(r.사유).toContain('미리 준비된 질문');

@@ -78,31 +78,37 @@ describe('시점 미확정 목표는 월 배정에서 뺀다', () => {
     expect(v.주택상태).toBe('시점필요');
     expect(v.추천금액.주택).toBe(0);
     const 주택항목 = v.항목.find((i) => i.키 === '주택')!;
-    expect(주택항목.안내).toContain('시점 입력 필요');
+    expect(주택항목.안내).toContain('시점 미확정');
     expect(주택항목.부족).toBe(0);
-    expect(v.주의.join(' ')).toContain('시점이 비어 있습니다');
+    expect(v.주의.join(' ')).toContain('시점 미확정 목표');
   });
 
   it('월 필요 적립액이 1억 원대로 잡히지 않는다', () => {
     expect(v.주택).toBeNull();
+    expect(v.추천금액.주택).toBe(0);
     const 전체 = (['비상자금', '연금', '주택', '일반투자'] as 배분항목키[])
       .reduce((s, k) => s + v.추천금액[k], 0);
-    expect(전체).toBe(v.예산.배분가능액);
-    expect(v.추천금액.일반투자).toBeGreaterThan(0);
+    // 배분 합은 가용액을 넘지 않는다 (14쪽 불변 조건)
+    expect(전체).toBeLessThanOrEqual(v.예산.배분가능액);
   });
 
   it('김OO 부부 추천 배분 — 비상자금·연금·주택·일반투자', () => {
-    expect(v.예산.배분가능액).toBe(1_495_996);
+    // 기준이 첫해 여유(1,495,996)에서 **10년 지속 가능액**으로 바뀌었다.
+    // 2029·2031년 적자를 흑자 연도로 메우고도 유지할 수 있는 금액이 798,106원이다.
+    expect(v.예산.첫해월여유).toBe(1_495_996);
+    expect(v.예산.배분가능액).toBe(798_106);
     expect(v.추천금액).toEqual({
       비상자금: 528_302,
-      연금: 515_538,
+      // 연금 목표는 515,538원이지만 남은 가용액까지만 배정한다
+      연금: 269_804,
       주택: 0,
-      일반투자: 452_156,
+      일반투자: 0,
     });
-    // 일반 투자금은 100 − 나이(남편 32세)로 나뉜다
+    expect(v.연금.목표액).toBe(515_538);
+    // 일반 투자금이 0 이면 100 − 나이 배분도 0 이다 — 없는 돈을 나누지 않는다
     expect(v.안전.나이).toBe(32);
-    expect(v.안전금액).toBe(144_690);
-    expect(v.투자금액).toBe(307_466);
+    expect(v.안전금액).toBe(0);
+    expect(v.투자금액).toBe(0);
   });
 
   it('리포트에도 시점 미확정이 들어간다', () => {
@@ -111,12 +117,17 @@ describe('시점 미확정 목표는 월 배정에서 뺀다', () => {
     expect(r.미충족.some((m) => m.이름.includes('시점 미확정'))).toBe(true);
   });
 
-  it('시점을 넣으면 주택 배정이 살아난다', () => {
+  it('시점을 넣으면 주택 목표가 계산에 들어온다', () => {
     const goals = 고객.goals.map((g) => (g.type === 'housing' ? { ...g, targetDate: '2040' } : g));
     const r = 보기(goals);
     expect(r.주택상태).toBe('계산가능');
-    expect(r.추천금액.주택).toBeGreaterThan(0);
     expect(r.항목.find((i) => i.키 === '주택')!.안내).toBeNull();
+    // 월 필요 적립액이 계산된다 (시점이 없을 때는 아예 계산하지 못했다)
+    expect(r.주택!.월필요적립).toBeGreaterThan(0);
+    // 다만 가용액이 앞 순위(비상자금·연금)에서 끝나 **배정은 0 원**이고,
+    // 그 사실을 「미충족」으로 알린다 — 없는 돈을 배정하지 않는다.
+    expect(r.추천금액.주택).toBe(0);
+    expect(리포트배분만들기(r).미충족.some((m) => m.이름.includes('내 집'))).toBe(true);
   });
 });
 
@@ -229,13 +240,13 @@ describe('v2 → v3 마이그레이션 — 예시 고객 주택 목표 보정', 
   };
   const v2저장 = (clients: unknown[]) => JSON.stringify({ version: 2, clients });
 
-  it('저장 버전이 3 이다', () => {
-    expect(STORAGE_VERSION).toBe(3);
-    expect(JSON.parse(serialize([sampleClient()])).version).toBe(3);
+  it('저장 버전이 4 이다 — 가구 모델이 들어간 버전', () => {
+    expect(STORAGE_VERSION).toBe(4);
+    expect(JSON.parse(serialize([sampleClient()])).version).toBe(4);
   });
 
   it('결혼 연도가 박힌 예시 고객의 목표 시점을 비운다', () => {
-    const r = migrateStored(null, v2저장([v2예시()]), null, null);
+    const r = migrateStored(null, null, v2저장([v2예시()]), null, null);
     expect(r.migrated).toBe(true);
     expect(r.clients).toHaveLength(1);
     expect(주택목표(r.clients[0]!.goals).targetDate).toBeNull();
@@ -243,7 +254,7 @@ describe('v2 → v3 마이그레이션 — 예시 고객 주택 목표 보정', 
 
   it('기존 고객·목표·설계 설정·체크리스트를 보존한다', () => {
     const before = { ...v2예시(), checklist: { T1: true }, notes: '메모 유지' };
-    const r = migrateStored(null, v2저장([before]), null, null);
+    const r = migrateStored(null, null, v2저장([before]), null, null);
     const after = r.clients[0]!;
     expect(after.notes).toBe('메모 유지');
     expect(after.checklist).toEqual({ T1: true });
@@ -258,7 +269,7 @@ describe('v2 → v3 마이그레이션 — 예시 고객 주택 목표 보정', 
       ...기준,
       goals: 기준.goals.map((g) => (g.type === 'housing' ? { ...g, targetDate: '2035-03' } : g)),
     };
-    const r = migrateStored(null, v2저장([바꾼고객]), null, null);
+    const r = migrateStored(null, null, v2저장([바꾼고객]), null, null);
     expect(주택목표(r.clients[0]!.goals).targetDate).toBe('2035-03');
   });
 
@@ -270,7 +281,7 @@ describe('v2 → v3 마이그레이션 — 예시 고객 주택 목표 보정', 
         g.type === 'housing' ? { ...g, status: 'confirmed' as const } : g,
       ),
     };
-    const r = migrateStored(null, v2저장([확정]), null, null);
+    const r = migrateStored(null, null, v2저장([확정]), null, null);
     expect(주택목표(r.clients[0]!.goals).targetDate).toBe(String(defaultInput.시작연도));
   });
 
@@ -285,7 +296,7 @@ describe('v2 → v3 마이그레이션 — 예시 고객 주택 목표 보정', 
           : g,
       ),
     };
-    const r = migrateStored(null, v2저장([내고객]), null, null);
+    const r = migrateStored(null, null, v2저장([내고객]), null, null);
     expect(주택목표(r.clients[0]!.goals).targetDate).toBe(String(defaultInput.시작연도));
   });
 
@@ -293,14 +304,16 @@ describe('v2 → v3 마이그레이션 — 예시 고객 주택 목표 보정', 
     const 한번 = 예시고객주택목표보정(v2예시());
     expect(예시고객주택목표보정(한번)).toEqual(한번);
 
-    // v3 로 저장한 뒤 사용자가 결혼 연도를 직접 넣어도 지워지지 않는다
+    // **현재 버전으로 저장한 뒤** 사용자가 결혼 연도를 직접 넣으면 지워지지 않는다.
+    // (현재 버전에 못 미치는 자료는 올릴 때 한 번 보정한다 — seed 레코드가 그 경우다.)
     const 사용자가넣음 = {
       ...한번,
+      schemaVersion: STORAGE_VERSION,
       goals: 한번.goals.map((g) =>
         g.type === 'housing' ? { ...g, targetDate: String(한번.input.시작연도) } : g,
       ),
     };
-    const r = migrateStored(serialize([사용자가넣음]), null, null, null);
+    const r = migrateStored(serialize([사용자가넣음]), null, null, null, null);
     expect(주택목표(r.clients[0]!.goals).targetDate).toBe(String(한번.input.시작연도));
     expect(r.migrated).toBe(false);
   });
@@ -308,7 +321,7 @@ describe('v2 → v3 마이그레이션 — 예시 고객 주택 목표 보정', 
   it('v1 에서 올라온 예시 고객에도 같은 보정을 적용한다', () => {
     const { goals: _없음, ...v1예시 } = sampleClient();
     void _없음;
-    const r = migrateStored(null, null, JSON.stringify({ version: 1, clients: [v1예시] }), null);
+    const r = migrateStored(null, null, null, JSON.stringify({ version: 1, clients: [v1예시] }), null);
     expect(r.migrated).toBe(true);
     expect(r.clients[0]!.id).toBe(EXAMPLE_CLIENT_ID);
     expect(주택목표(r.clients[0]!.goals).targetDate).toBeNull();
@@ -316,13 +329,13 @@ describe('v2 → v3 마이그레이션 — 예시 고객 주택 목표 보정', 
 
   it('v3 자료가 있으면 v2 를 읽지 않는다', () => {
     const v3 = serialize([{ ...sampleClient(), notes: 'v3 자료' }]);
-    const r = migrateStored(v3, v2저장([v2예시()]), null, null);
+    const r = migrateStored(v3, null, v2저장([v2예시()]), null, null);
     expect(r.clients[0]!.notes).toBe('v3 자료');
     expect(r.migrated).toBe(false);
   });
 
   it('배분 설정은 v2 자료에서도 기본값으로 채워진다', () => {
-    const r = migrateStored(null, v2저장([v2예시()]), null, null);
+    const r = migrateStored(null, null, v2저장([v2예시()]), null, null);
     expect(r.clients[0]!.allocation).toEqual(기본배분설정());
     // 두 번 읽어도 같다
     expect(normalizeClient(r.clients[0]!)!.allocation).toEqual(기본배분설정());

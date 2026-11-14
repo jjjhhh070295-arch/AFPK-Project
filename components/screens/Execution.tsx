@@ -13,14 +13,13 @@ import Disclaimer from "../ui/Disclaimer";
 
 /** 5단계 — 설계안 실행 */
 export default function Execution() {
-  const { input, housing, cashflow, selected, 대환적용, result, client, updateClient, 배분 } = usePlan();
+  const { input, housing, cashflow, selected, result, client, updateClient, 배분 } = usePlan();
   // 「배분안 적용」을 누른 뒤에만 실행 항목이 생긴다 — 추천값을 확정한 계획처럼 보여주지 않는다.
   const 배분실행 = 실행항목만들기(배분.적용);
   const done = client.checklist;
   const toggle = (id: string) => updateClient(c => ({ ...c, checklist: { ...c.checklist, [id]: !c.checklist[id] } }));
 
   const 조달 = housing[selected];
-  const { 개선 } = result;
   const 적자 = 적자연도(input, selected);
   const 증여기한 = `${input.시작연도 - 2}년 ~ ${input.시작연도 + 2}년`;
 
@@ -48,11 +47,9 @@ export default function Execution() {
     {
       id: "T4",
       시점: `${input.첫째출생연도}`,
-      제목: 대환적용 && 개선.적용가능 ? "첫째 출산 · 신생아 특례 대환" : "첫째 출산",
-      설명:
-        대환적용 && 개선.적용가능
-          ? `출산 후 대환하면 연 이자가 약 ${formatKRW(개선.연이자절감)} 줄어듭니다. 아내 육아휴직 7개월.`
-          : `아내 육아휴직 7개월, 다음 해 5개월. 부모급여·아동수당이 들어옵니다.`,
+      // A7·D4: 신생아 특례 대환 항목을 없앴다.
+      제목: "첫째 출산",
+      설명: `육아휴직 7개월, 다음 해 5개월. 부모급여·아동수당이 들어옵니다.`,
     },
     {
       id: "T5",
@@ -120,7 +117,7 @@ export default function Execution() {
               ))}
             </div>
             <p className={s.note}>
-              5단계 자산배분에서 적용한 금액입니다 (적용 시각{" "}
+              6단계 자산배분 화면에서 적용한 금액입니다 (적용 시각{" "}
               {new Date(배분.적용!.적용시각).toLocaleString("ko-KR")}). 배분을 다시 적용하면 이 금액도 바뀝니다.
             </p>
           </>
@@ -132,7 +129,7 @@ export default function Execution() {
         )}
         <p className={s.note}>
           완료 표시는 이 브라우저에만 저장됩니다
-          <InfoTip label="localStorage 를 쓰며, 저장이 막힌 환경에서는 표시만 사라지고 화면은 그대로 동작합니다." />
+          <InfoTip label="체크 상태는 이 브라우저에 저장됩니다. 저장이 막혀 있으면 체크 표시만 남지 않고 화면은 그대로 쓸 수 있어요." />
         </p>
       </section>
 

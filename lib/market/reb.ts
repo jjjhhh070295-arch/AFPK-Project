@@ -137,7 +137,8 @@ export function 지수설정읽기(env: Record<string, string | undefined> = pro
   if (인증키 === '') {
     return {
       사용가능: false,
-      사유: `시점 보정을 하려면 ${REB_ENV.인증키} 환경변수가 필요합니다. 한국부동산원 R-ONE 에서 인증키를 발급해 등록해 주세요.`,
+      // 발급·등록 방법은 .env.example 과 docs/VERIFICATION.md 10.5 에 있다.
+      사유: '시점 보정 설정이 아직 끝나지 않아 실거래 원값으로 보여 드립니다. 설정은 관리자에게 문의해 주세요.',
     };
   }
   return {

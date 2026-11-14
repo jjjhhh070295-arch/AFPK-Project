@@ -16,10 +16,10 @@
  *   - API 장애 시 캐시 결과임을 알리는 안내
  */
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { formatKRW } from '@/lib/format';
 import type { FinancialGoal, GoalAmountSource, HousingDetails } from '@/lib/goals';
-import type { 실거래, 조회결과, 조회집계 } from '@/lib/market/housing';
+import { 면적구간, 면적허용비율, 조건식별, type 실거래, type 조회결과, type 조회집계 } from '@/lib/market/housing';
 import type { 단계시도, 이상치범위, Tier, 등급 } from '@/lib/market/housing-fallback';
 import { LandPermitBadge } from '../ui/LandPermitNotice';
 import { 시군구찾기, 전체이름 } from '@/lib/market/lawd';
@@ -51,8 +51,48 @@ type 응답 = {
 
 type Props = {
   goal: FinancialGoal & { type: 'housing' };
-  onApply: (금액: number, source: GoalAmountSource) => void;
+  onApply: (금액: number, source: GoalAmountSource, 스냅샷: 조회스냅샷) => void;
+  /**
+   * 지역·단지·면적을 목표 상세에 되돌려 쓴다.
+   *
+   * 지역 입력이 목표 상세와 조회 폼에 **따로** 있으면 두 값이 어긋난다.
+   * 조회에서 고른 값을 그대로 목표에 반영해 입력을 하나로 합친다 (로드맵 9쪽).
+   */
+  onDetail?: (patch: Partial<HousingDetails>) => void;
 };
+
+/** 목표에 저장하는 조회 스냅샷 — 제출용 출력이 같은 조건을 재현할 수 있게 한다. */
+export type 조회스냅샷 = {
+  지역코드: string;
+  지역: string;
+  단지: string;
+  주소: string;
+  전용면적: number | null;
+  금액: number;
+  기준: string;
+  tier: string;
+  등급: string;
+  거래기간: string;
+  표본수: number;
+  조회시각: string;
+  보정기준월: string | null;
+};
+
+type 자동완성후보 = {
+  단지: string;
+  주소: string;
+  건수: number;
+  면적들: number[];
+  최근거래월: string;
+  건축연도: number | null;
+  동명: boolean;
+};
+
+type 자동완성상태 =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'error'; 메시지: string; 안내?: string }
+  | { kind: 'ok'; 후보: 자동완성후보[]; 더있음: boolean; 안내: string; 데모: boolean };
 
 type 상태 =
   | { kind: 'idle' }
@@ -119,46 +159,192 @@ function Rows({ 거래들, 선택, onSelect, 보정 }: {
   );
 }
 
-export default function HousingLookup({ goal, onApply }: Props) {
+export default function HousingLookup({ goal, onApply, onDetail }: Props) {
   const d: HousingDetails = goal.details;
-  const [지역입력, set지역입력] = useState('');
-  const [지역코드, set지역코드] = useState('');
+  // 목표 상세에 적어 둔 지역에서 시작한다 — 같은 값을 두 번 입력하지 않게.
+  const [지역입력, set지역입력] = useState(() => d.지역 ?? '');
+  const [지역코드, set지역코드] = useState(() => {
+    const 찾은것 = (d.지역 ?? '').trim() === '' ? [] : 시군구찾기(d.지역);
+    return 찾은것.length === 1 ? 찾은것[0]!.코드 : '';
+  });
+  const [단지입력, set단지입력] = useState(() => d.단지 ?? '');
+  const [자동완성원본, set자동완성] = useState<자동완성상태>({ kind: 'idle' });
+  const 요청번호 = useRef(0);
+  const 요청중단 = useRef<AbortController | null>(null);
   const [개월수, set개월수] = useState(12);
   const [직거래포함, set직거래포함] = useState(false);
   const [단지선택, set단지선택] = useState<string | null>(null);
   const [상태, set상태] = useState<상태>({ kind: 'idle' });
   const [선택, set선택] = useState<실거래 | null>(null);
+  /** 「실거래가 조회」를 누른 횟수. 0 이면 아직 자동 조회를 시작하지 않는다. */
+  const [조회요청, set조회요청] = useState(0);
+  /** 지금 화면에 보이는 결과가 **어느 조건**의 것인지 */
+  const [표시조건, set표시조건] = useState<string | null>(null);
+  const 조회번호 = useRef(0);
+  const 조회중단 = useRef<AbortController | null>(null);
   const codeId = useId();
   const monthId = useId();
   const directId = useId();
+  const aptId = useId();
 
   const 지역후보 = 지역입력.trim() === '' ? [] : 시군구찾기(지역입력).slice(0, 8);
   const 쓸코드 = 지역코드 || (/^\d{5}$/.test(지역입력.trim()) ? 지역입력.trim() : '');
+  const 자동완성: 자동완성상태 = /^\d{5}$/.test(쓸코드) ? 자동완성원본 : { kind: 'idle' };
 
-  async function 조회(단지덮어쓰기?: string) {
+  /**
+   * 단지명 자동완성.
+   *
+   * - 300ms **debounce** — 글자마다 부르지 않는다.
+   * - 이전 요청을 **취소**하고, 요청 번호로 **오래된 응답이 새 검색을 덮지 않게** 한다.
+   * - 지역을 고르지 않았으면 부르지 않는다 (전국 요청 금지).
+   */
+  useEffect(() => {
+    // 지역이 없으면 아무것도 부르지 않는다. (상태 초기화는 렌더에서 처리한다 —
+    // 효과 안에서 동기 setState 를 하면 연쇄 렌더가 생긴다.)
     if (!/^\d{5}$/.test(쓸코드)) return;
-    set상태({ kind: 'loading' });
-    set선택(null);
-    const 단지 = (단지덮어쓰기 ?? 단지선택 ?? d.단지 ?? '').trim();
-    const params = new URLSearchParams({ lawdCd: 쓸코드, months: String(개월수) });
-    if (단지) params.set('aptNm', 단지);
-    if (d.전용면적 !== null) {
-      // 단지 면적 표기가 조금씩 다르므로 ±1㎡ 구간으로 찾는다. 단계 확장은 서버가 한다.
-      params.set('areaMin', String(Math.max(0.01, d.전용면적 - 1)));
-      params.set('areaMax', String(d.전용면적 + 1));
-    }
-    if (직거래포함) params.set('includeDirect', '1');
-    try {
-      const res = await fetch(`/api/market/housing?${params.toString()}`);
-      const body = await res.json();
-      if (!res.ok) {
-        set상태({ kind: 'error', 메시지: body?.오류 ?? '조회에 실패했습니다.', 안내: body?.안내 });
-        return;
+    const 질의 = 단지입력.trim();
+    const 번호 = (요청번호.current += 1);
+    const timer = setTimeout(async () => {
+      요청중단.current?.abort();
+      const controller = new AbortController();
+      요청중단.current = controller;
+      set자동완성({ kind: 'loading' });
+      try {
+        const params = new URLSearchParams({ lawdCd: 쓸코드, months: '6' });
+        if (질의) params.set('q', 질의);
+        const res = await fetch(`/api/market/apartments?${params.toString()}`, { signal: controller.signal });
+        const body = await res.json();
+        // 더 새 요청이 이미 나갔으면 이 응답은 버린다.
+        if (번호 !== 요청번호.current) return;
+        if (!res.ok) {
+          set자동완성({ kind: 'error', 메시지: body?.오류 ?? '단지명을 불러오지 못했습니다.', 안내: body?.안내 });
+          return;
+        }
+        set자동완성({ kind: 'ok', 후보: body.후보 ?? [], 더있음: !!body.더있음, 안내: body.안내 ?? '', 데모: !!body.데모 });
+      } catch (e) {
+        if (e instanceof Error && e.name === 'AbortError') return;
+        if (번호 !== 요청번호.current) return;
+        set자동완성({ kind: 'error', 메시지: '네트워크 오류로 단지명을 불러오지 못했습니다. 직접 입력할 수 있습니다.' });
       }
-      set상태({ kind: 'ok', 응답: body as 응답 });
-    } catch {
-      set상태({ kind: 'error', 메시지: '네트워크 오류로 조회하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.' });
-    }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [쓸코드, 단지입력]);
+
+  // --- 조회 조건 ---------------------------------------------------------
+  /** 지금 조회해야 하는 단지 이름 */
+  const 쓸단지 = (단지선택 ?? d.단지 ?? '').trim();
+  /** 전용면적 ±3% 구간 (D5). 화면과 서버가 같은 함수를 쓴다. */
+  const 면적범위 = d.전용면적 === null ? null : 면적구간(d.전용면적);
+  /**
+   * 조건 식별 키.
+   *
+   * 지역·단지·면적·기간·직거래 포함 중 **하나라도 바뀌면 값이 바뀐다.** 이 키로
+   * ① 결과를 즉시 비우고 ② 늦게 온 옛 응답을 버린다.
+   */
+  const 조건키 = 조건식별({
+    지역코드: 쓸코드,
+    단지: 쓸단지,
+    전용면적최소: 면적범위?.최소,
+    전용면적최대: 면적범위?.최대,
+    개월수,
+    직거래제외: !직거래포함,
+  });
+
+  /*
+   * 조건이 바뀌면 **보여 주던 결과와 「중간값 적용」 버튼을 즉시 비운다.**
+   *
+   * 전에는 면적 칩을 눌러도 이전 결과가 남아, 문구는 84.93㎡ 인데 표에는 135㎡
+   * 거래(중간값 69억)가 그대로 있고 적용 버튼까지 눌릴 수 있었다.
+   * (렌더 중 state 조정 — 효과 안에서 동기 setState 를 하면 연쇄 렌더가 생긴다.)
+   */
+  if (표시조건 !== null && 표시조건 !== 조건키) {
+    set표시조건(null);
+    set상태(조회요청 > 0 && /^\d{5}$/.test(쓸코드) ? { kind: 'loading' } : { kind: 'idle' });
+    set선택(null);
+  }
+
+  /**
+   * 실거래가 조회.
+   *
+   * - 조건이 바뀌면 **자동으로 다시 조회한다** (버튼을 다시 누르지 않아도 된다).
+   * - 진행 중인 이전 요청은 `AbortController` 로 **취소**한다.
+   * - 응답의 조회 조건이 지금 조건과 다르면 **그 응답을 버린다** — 취소가 늦어
+   *   먼저 보낸 응답이 도착하는 경우까지 막는다.
+   */
+  useEffect(() => {
+    if (조회요청 === 0) return; // 아직 한 번도 조회하지 않았다
+    if (!/^\d{5}$/.test(쓸코드)) return;
+
+    const 번호 = (조회번호.current += 1);
+    조회중단.current?.abort();
+    const controller = new AbortController();
+    조회중단.current = controller;
+    let 살아있음 = true;
+
+    (async () => {
+      const params = new URLSearchParams({ lawdCd: 쓸코드, months: String(개월수) });
+      if (쓸단지) params.set('aptNm', 쓸단지);
+      if (면적범위) {
+        params.set('areaMin', String(면적범위.최소));
+        params.set('areaMax', String(면적범위.최대));
+      }
+      if (직거래포함) params.set('includeDirect', '1');
+      try {
+        const res = await fetch(`/api/market/housing?${params.toString()}`, { signal: controller.signal });
+        const body = await res.json();
+        if (!살아있음 || 번호 !== 조회번호.current) return;
+        if (!res.ok) {
+          set상태({ kind: 'error', 메시지: body?.오류 ?? '조회에 실패했습니다.', 안내: body?.안내 });
+          set표시조건(조건키);
+          return;
+        }
+        const 응답본문 = body as 응답;
+        // 응답이 말하는 조건과 지금 조건이 다르면 버린다.
+        const 응답조건 = 조건식별({
+          지역코드: 응답본문.결과.조건.지역코드,
+          단지: 응답본문.결과.조건.단지 ?? '',
+          전용면적최소: 응답본문.결과.조건.전용면적최소,
+          전용면적최대: 응답본문.결과.조건.전용면적최대,
+          개월수: 응답본문.결과.조건.개월수,
+          직거래제외: 응답본문.정제.직거래제외적용,
+        });
+        if (응답조건 !== 조건키) return;
+        set상태({ kind: 'ok', 응답: 응답본문 });
+        set표시조건(조건키);
+      } catch (e) {
+        if (e instanceof Error && e.name === 'AbortError') return;
+        if (!살아있음 || 번호 !== 조회번호.current) return;
+        set상태({ kind: 'error', 메시지: '네트워크 오류로 조회하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.' });
+        set표시조건(조건키);
+      }
+    })();
+
+    return () => {
+      살아있음 = false;
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [조건키, 조회요청]);
+
+  function 스냅샷만들기(응답: 응답, 기준: string, 금액: number): 조회스냅샷 {
+    return {
+      지역코드: 응답.결과.조건.지역코드,
+      지역: 응답.지역,
+      단지: (단지선택 ?? d.단지 ?? '').trim(),
+      주소:
+        자동완성.kind === 'ok'
+          ? (자동완성.후보.find(c => c.단지 === (단지선택 ?? d.단지))?.주소 ?? '')
+          : '',
+      전용면적: d.전용면적,
+      금액,
+      기준,
+      tier: 응답.단계.tier,
+      등급: 응답.등급.등급,
+      거래기간: 응답.단계.집계?.기간 ?? '',
+      표본수: 응답.단계.집계?.건수 ?? 0,
+      조회시각: 응답.결과.조회시각,
+      보정기준월: 응답.보정.적용 ? 응답.보정.기준월 : null,
+    };
   }
 
   function source(응답: 응답, 기준: string): GoalAmountSource {
@@ -193,7 +379,12 @@ export default function HousingLookup({ goal, onApply }: Props) {
         </label>
         <div className={g.field}>
           <span>조회</span>
-          <button type="button" className={g.apply} onClick={() => 조회()} disabled={상태.kind === 'loading' || !/^\d{5}$/.test(쓸코드)}>
+          <button
+            type="button"
+            className={g.apply}
+            onClick={() => set조회요청(n => n + 1)}
+            disabled={상태.kind === 'loading' || !/^\d{5}$/.test(쓸코드)}
+          >
             {상태.kind === 'loading' ? '조회 중…' : '실거래가 조회'}
           </button>
         </div>
@@ -203,11 +394,102 @@ export default function HousingLookup({ goal, onApply }: Props) {
         <div className={g.chips} role="group" aria-label="지역 후보">
           {지역후보.map(s => (
             <button key={s.코드} type="button" className={g.chip}
-              onClick={() => { set지역코드(s.코드); set지역입력(전체이름(s)); }}>
+              onClick={() => { set지역코드(s.코드); set지역입력(전체이름(s)); onDetail?.({ 지역: 전체이름(s) }); }}>
               {전체이름(s)} <small>{s.코드}</small>
             </button>
           ))}
         </div>
+      )}
+
+      {/* E2: 지역을 고른 뒤 단지명을 자동완성한다. 지역 없이는 부르지 않는다. */}
+      <label className={g.field} htmlFor={aptId} style={{ marginTop: 14 }}>
+        <span>단지명 <em>지역 안에서 최근 거래된 단지를 찾습니다</em></span>
+        <input
+          id={aptId}
+          type="text"
+          autoComplete="off"
+          placeholder={/^\d{5}$/.test(쓸코드) ? '예: 잠실엘스' : '먼저 지역을 골라 주세요'}
+          disabled={!/^\d{5}$/.test(쓸코드)}
+          value={단지입력}
+          onChange={e => set단지입력(e.target.value)}
+        />
+      </label>
+
+      {/* 개발 정보(어느 API 가 필요하고 왜 못 쓰는지)는 docs/VERIFICATION.md 19.9 에 있다.
+          화면에는 고객이 할 수 있는 일만 적는다. 다른 보조 문구와 같은 크기·색을 쓴다. */}
+      {!/^\d{5}$/.test(쓸코드) && (
+        <p className={g.sourceNote}>먼저 지역(시·군·구)을 선택하면 단지명을 검색할 수 있어요.</p>
+      )}
+      {자동완성.kind === 'loading' && <p className={g.muted}>단지명을 찾는 중…</p>}
+      {자동완성.kind === 'error' && (
+        <p role="alert" className={g.lookupError}>
+          {자동완성.메시지}
+          {자동완성.안내 && <><br />{자동완성.안내}</>}
+        </p>
+      )}
+      {자동완성.kind === 'ok' && 자동완성.후보.length === 0 && (
+        <p className={g.muted}>
+          최근 6개월 거래에서 「{단지입력.trim() || '전체'}」와 맞는 단지를 찾지 못했습니다. 단지명을 직접 입력해도 조회할 수 있습니다.
+        </p>
+      )}
+      {자동완성.kind === 'ok' && 자동완성.후보.length > 0 && (
+        <>
+          <div className={g.candidates} role="group" aria-label="단지 후보">
+            {자동완성.후보.map(c => (
+              <button
+                key={`${c.단지}|${c.주소}`}
+                type="button"
+                className={g.chip}
+                data-on={(단지선택 ?? d.단지) === c.단지}
+                onClick={() => {
+                  set단지입력(c.단지);
+                  set단지선택(c.단지);
+                  // 면적을 아직 안 골랐으면 가장 많이 거래된 면적을 후보로 채운다.
+                  const 면적 = d.전용면적 ?? c.면적들[Math.floor(c.면적들.length / 2)] ?? null;
+                  onDetail?.({ 단지: c.단지, 전용면적: 면적 });
+                  // 조건이 바뀌면 효과가 **자동으로** 다시 조회한다.
+                  // 여기서 직접 부르면 방금 바꾼 면적(d.전용면적)을 아직 못 읽는다.
+                  set조회요청(n => n + 1);
+                }}
+              >
+                {c.단지}
+                {/* 같은 이름이 여럿이면 주소를 반드시 함께 보여 준다 */}
+                {c.동명 && c.주소 && <small> {c.주소}</small>}
+                <small> {c.건수}건 · 최근 {c.최근거래월.slice(0, 4)}-{c.최근거래월.slice(4, 6)}</small>
+              </button>
+            ))}
+          </div>
+          {자동완성.후보.some(c => c.동명) && (
+            <p className={g.muted}>같은 이름의 단지가 여럿입니다 — 주소(법정동·지번)로 구분해 골라 주세요.</p>
+          )}
+          {자동완성.더있음 && <p className={g.muted}>후보가 더 있습니다. 단지명을 조금 더 입력해 주세요.</p>}
+          {자동완성.데모 && <p className={g.warn}>개발용 데모 데이터입니다. 실제 단지가 아닙니다.</p>}
+          {/* 면적 선택 — 고른 단지의 거래 면적만 보여 준다 */}
+          {(() => {
+            const 고른것 = 자동완성.후보.find(c => c.단지 === (단지선택 ?? d.단지));
+            if (!고른것 || 고른것.면적들.length === 0) return null;
+            return (
+              <div className={g.chips} role="group" aria-label="전용면적 선택">
+                {고른것.면적들.map(a => (
+                  <button
+                    key={a}
+                    type="button"
+                    className={g.chip}
+                    data-on={d.전용면적 === a}
+                    onClick={() => {
+                      onDetail?.({ 전용면적: a });
+                      set단지선택(고른것.단지);
+                      // 면적이 바뀌면 조건키가 바뀌어 효과가 자동으로 다시 조회한다.
+                      set조회요청(n => n + 1);
+                    }}
+                  >
+                    전용 {a}㎡
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
+        </>
       )}
 
       <label className={g.checkRow} htmlFor={directId}>
@@ -216,7 +498,11 @@ export default function HousingLookup({ goal, onApply }: Props) {
       </label>
 
       <p className={g.sourceNote}>
-        단지명 {(단지선택 ?? d.단지) || '(미입력)'} · 전용면적 {면적(d.전용면적)} 조건으로 찾습니다.
+        단지명 {(단지선택 ?? d.단지) || '(미입력)'} · 전용면적{' '}
+        {면적범위
+          ? `${면적(d.전용면적)} ±${(면적허용비율 * 100).toFixed(0)}% (${면적범위.최소.toFixed(2)}~${면적범위.최대.toFixed(2)}㎡)`
+          : 면적(d.전용면적)}{' '}
+        조건으로 찾습니다. 지역·단지·면적·기간을 바꾸면 이전 결과를 지우고 자동으로 다시 조회합니다.
         조건에 맞는 거래가 적으면 단계적으로 범위를 넓혀(T1 → T5) 찾고, 어느 단계 결과인지 표시합니다.
         조회 결과는 신고된 과거 거래 자료이며 미래 가격 예측이나 매수 추천이 아닙니다.
       </p>
@@ -229,8 +515,11 @@ export default function HousingLookup({ goal, onApply }: Props) {
       )}
 
       {상태.kind === 'ok' && <Result 응답={상태.응답} 선택={선택} onSelect={set선택}
-        onApply={(금액, 기준) => onApply(금액, source(상태.응답, 기준))}
-        onPickApt={이름 => { set단지선택(이름); void 조회(이름); }} />}
+        onApply={(금액, 기준) => onApply(금액, source(상태.응답, 기준), 스냅샷만들기(상태.응답, 기준, 금액))}
+        onPickApt={이름 => {
+          set단지선택(이름);
+          set조회요청(n => n + 1);
+        }} />}
     </div>
   );
 }

@@ -3,8 +3,12 @@ import { useState } from "react";
 
 import { 상담범위 } from "../../lib/data/checklist";
 import { ruleBasedAdvisor, type AdvisorContext } from "../../lib/advisor";
+import { faq답들, 숨긴faq, 제외질문 } from "../../lib/household/faq";
+import { 지표표시 } from "../../lib/household/plan-result";
+import RichText from "../ui/RichText";
 import AdvisorAsk from "./AdvisorAsk";
 import { formatKRW } from "../../lib/format";
+import { 프로필만들기, 한줄소개 } from "../../lib/household/profile";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
 import u from "../ui/ui.module.css";
@@ -15,17 +19,23 @@ import { SourceList } from "../ui/Disclaimer";
 
 /** 1단계 — 고객과의 관계 정립 */
 export default function Chat() {
-  const { input, equity, client, selected, readOnly } = usePlan();
+  const { input, equity, client, selected, readOnly, plan } = usePlan();
+  // A3: 프로필을 저장된 가구·나이·직업·목표에서 조립한다.
+  // 솔로 고객에게 배우자·결혼예정·교사 문구가 나오지 않는다.
+  const 프로필 = 프로필만들기(client.household, client.goals);
   // 고객의 목표와 고른 주거안까지 넘긴다 — 답변이 고객별로 갈린다.
   const ctx: AdvisorContext = { input, goals: client.goals, selected };
-  const 질문들 = ruleBasedAdvisor.질문목록(ctx);
-  const 숨긴질문 = ruleBasedAdvisor.숨긴질문(ctx);
+  // A4·11쪽: 추천 FAQ 는 **계산 결과로 검증할 수 있는 6개 질문만** 둔다.
+  // 답은 전부 PlanResult 의 지표에서 꺼낸다 — FAQ 가 자체 재계산하지 않는다.
+  const 질문들 = faq답들(plan);
+  const 숨긴질문 = [...숨긴faq(plan), ...제외질문];
   const [열린질문, set열린질문] = useState<string>("");
   // 고객이 바뀌면 열려 있던 질문이 목록에서 사라질 수 있다.
   const 현재질문: string = 질문들.some((q) => q.id === 열린질문) ? 열린질문 : (질문들[0]?.id ?? "");
-
-  const 답 = ruleBasedAdvisor.답하기(현재질문, ctx);
-  const 인용출처 = Array.from(new Set(질문들.flatMap((q) => q.answer(ctx).출처)));
+  const 답 = 질문들.find((q) => q.id === 현재질문);
+  const 인용출처 = Array.from(new Set(질문들.flatMap((q) => q.출처)));
+  void ctx;
+  void ruleBasedAdvisor;
 
   return (
     <>
@@ -37,24 +47,26 @@ export default function Chat() {
           <div className={s.profileIcon}>
             <Icon kind={7} size={29} />
           </div>
-          <h3>{client.name} · 결혼을 준비하는 맞벌이 커플</h3>
-          <p className={s.muted}>
-            남편 {input.남편나이}세 직장인 · 아내 {input.아내나이}세 교사 {input.아내호봉2026}호봉
-          </p>
-          {(
-            [
-              ["결혼 예정", `${input.시작연도}년 (${input.결혼까지개월}개월 뒤)`],
-              ["상담 목표", client.notes || "상담에서 확인 예정"],
-              ["예정 결혼 비용", formatKRW(input.결혼비용)],
-              ["주거 투입 가능 자기자금", formatKRW(equity.합계)],
-              ["기준일", new Date(client.updatedAt).toLocaleDateString("ko-KR")],
-            ] as [string, string][]
-          ).map(([k, v]) => (
+          <h3>{client.name}</h3>
+          <p className={s.muted}>{한줄소개(client.household)}</p>
+          {[
+            ...프로필.항목.map(a => [a.라벨, a.값] as [string, string]),
+            ["상담 목표", client.notes || "상담에서 확인 예정"],
+            ["주거 투입 가능 자기자금", formatKRW(equity.합계)],
+            ["최근 상담일", client.lastConsultedAt ? new Date(client.lastConsultedAt).toLocaleDateString("ko-KR") : "기록 없음"],
+          ].map(([k, v]) => (
             <div className={s.detail} key={k}>
               <span>{k}</span>
               <b>{v}</b>
             </div>
           ))}
+          {plan.입력필요.length > 0 && (
+            <p className={s.note} style={{ marginTop: 14 }}>
+              <b>입력 필요</b> — {plan.입력필요.slice(0, 4).map(v => v.항목).join(" · ")}
+              {plan.입력필요.length > 4 ? ` 외 ${plan.입력필요.length - 4}건` : ""}. 「고객 정보 수정」에서 채우면 계산에
+              반영됩니다.
+            </p>
+          )}
         </section>
 
         <section className={s.panel}>
@@ -80,11 +92,12 @@ export default function Chat() {
       </div>
 
       <section className={s.panel}>
-        <Heading tag="AI CONSULTATION" title="자주 나오는 질문에 답해 드려요">
-          <span className={s.badge}>규칙 기반 · {질문들.length}문항</span>
+        <Heading tag="AI CONSULTATION" title="계산 결과로 답할 수 있는 질문">
+          <span className={s.badge}>계산 결과 기반 · {질문들.length}문항</span>
         </Heading>
         <p className={s.note} style={{ marginBottom: 16 }}>
-          답변 수치는 모두 계산 엔진에서 가져옵니다. 이 화면은 실제 AI 모델을 호출하지 않습니다.
+          답변 수치는 모두 이 고객의 계산 결과에서 가져옵니다 — 다른 화면과 리포트에 나오는 값과 같습니다. 이 목록은 실제
+          AI 모델을 호출하지 않습니다.
         </p>
 
         <div className={s.chips} style={{ marginBottom: 18 }}>
@@ -105,6 +118,7 @@ export default function Chat() {
               }}
             >
               {q.질문}
+              {q.상태 === "입력필요" && <span className={s.badge} style={{ marginLeft: 6 }}>입력 필요</span>}
             </button>
           ))}
           {숨긴질문.length > 0 && (
@@ -123,25 +137,40 @@ export default function Chat() {
 
         {답 && (
           <>
-            <div className={s.userMessage}>{질문들.find((q) => q.id === 현재질문)?.질문}</div>
+            <div className={s.userMessage}>{답.질문}</div>
             <div className={s.aiMessage}>
               <span className={s.aiLabel}>
                 <Icon kind={6} /> 라이프플랜 AI
               </span>
+              {/* 마크다운 강조(`**`)를 별표로 내보내지 않는다 */}
               {답.본문.map((p, i) => (
-                <p key={i}>{p}</p>
+                <p key={i}>
+                  <RichText>{p}</RichText>
+                </p>
               ))}
+              {답.누락.length > 0 && (
+                <p className={s.note}>
+                  <b>입력이 필요한 항목</b> — {답.누락.map((n) => n.항목).join(" · ")}.{" "}
+                  {!readOnly && <a href={`/clients/${client.id}/edit#${답.누락[0]!.구역}`}>입력 화면으로 이동 ↗</a>}
+                </p>
+              )}
+              {/* 사실 표 — 금액은 공통 만원 formatter 를 쓴다 */}
               <div className={s.chips}>
-                {답.근거.map((g) => (
-                  <span key={g.라벨}>
-                    {g.라벨} <b>{g.값}</b>
+                {답.인용.map((m) => (
+                  <span key={`${m.metricId}-${m.memberId ?? ""}`}>
+                    {m.라벨} <b>{지표표시(m)}</b>
                   </span>
                 ))}
               </div>
-              {답.출처.length > 0 && (
+              {답.계산근거.length > 0 && (
                 <p className={s.note} style={{ marginTop: 12 }}>
-                  근거 출처 {답.출처.map((id) => `[${id}]`).join(" ")}
-                  <InfoTip label="아래 출처 목록에서 전체 주소를 확인할 수 있습니다." sources={답.출처} />
+                  계산 근거 — {답.계산근거.join(" · ")}
+                </p>
+              )}
+              {답.출처.length > 0 && (
+                <p className={s.note} style={{ marginTop: 8 }}>
+                  인용 출처 {답.출처.map((id) => `[${id}]`).join(" ")}
+                  <InfoTip label="이 답이 실제로 쓴 값의 출처입니다. 아래 출처 목록에서 전체 주소를 확인할 수 있습니다." sources={답.출처} />
                 </p>
               )}
             </div>

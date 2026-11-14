@@ -141,7 +141,11 @@ describe('sessionSetupError — 로그인 화면에 띄우는 안내', () => {
     delete 환경[SESSION_SECRET_ENV];
     expect(sessionSetupError()).toBe(SESSION_SETUP_MESSAGE);
     expect(SESSION_SETUP_MESSAGE).toContain('서버 설정 필요');
-    expect(SESSION_SETUP_MESSAGE).toContain(SESSION_SECRET_ENV);
+    // 화면 문구에는 설정 이름·명령을 적지 않는다 (개발자용 문구 금지 귀칙).
+    // 운영자용 기술 안내는 서버 콘솔 경고가 단는다.
+    expect(SESSION_SETUP_MESSAGE).not.toContain(SESSION_SECRET_ENV);
+    expect(SESSION_SETUP_MESSAGE).not.toContain('환경변수');
+    expect(secretWarning({ ok: false, reason: 'missing', length: 0 })).toContain(SESSION_SECRET_ENV);
   });
 
   it('운영에서 키가 짧아도 같은 안내', () => {

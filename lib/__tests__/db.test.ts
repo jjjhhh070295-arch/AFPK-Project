@@ -94,7 +94,12 @@ describe('DB 설정 — 없으면 localStorage 로 동작한다', () => {
   it('둘 다 없으면 쓰지 않는다', () => {
     const r = db설정읽기({});
     expect(r.사용가능).toBe(false);
-    if (!r.사용가능) expect(r.사유).toContain('localStorage');
+    // 사유는 화면에 보일 수 있는 글이라 고객 말로 적는다 — 저장소 이름을 쓰지 않는다
+    if (!r.사용가능) {
+      expect(r.사유).toContain('이 브라우저에 저장');
+      expect(r.사유).not.toContain('localStorage');
+      expect(r.사유).not.toContain('환경변수');
+    }
     expect(db사용중({})).toBe(false);
   });
 
