@@ -13,13 +13,21 @@
 .rowFoot>button{margin-left:auto}
 .checkRow{display:flex;gap:8px;align-items:center;font-size:11px;color:#5f7593;font-weight:500}
 .checkRow input{width:15px;height:15px;accent-color:#3269ed}
-.scrollTableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* 가로 스크롤 wrapper — 좁은 화면에서 표가 페이지를 넘치지 않게 한다.
+   max-width·min-width 가 없으면 min-width 를 가진 표가 부모를 밀어 페이지에
+   가로 스크롤이 생긴다 (390px 에서 559px 로 넘쳤다). */
+.scrollTableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;min-width:0}
 .assumptionTable{width:100%;border-collapse:collapse;font-size:11px;min-width:520px}
 .assumptionTable th,.assumptionTable td{text-align:left;padding:9px 10px;border-bottom:1px solid #edf1f7;vertical-align:top}
 .assumptionTable th{color:#6b80a0;font-weight:600;background:#f8fafd;white-space:nowrap}
 .assumptionTable td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}
 .fieldLabel small[data-error]{color:#b33c3c}
-@media(max-width:700px){.subCard{padding:16px}.rowCard{padding:14px}.rowFoot>button{margin-left:0}}
+@media(max-width:700px){.subCard{padding:16px}.rowCard{padding:14px}.rowFoot>button{margin-left:0}
+/* 좁은 화면에서는 표 최소 폭을 줄이고, 넘치는 만큼만 가로로 스크롤한다 */
+.assumptionTable{min-width:420px;font-size:10.5px}
+.assumptionTable th,.assumptionTable td{padding:7px 8px}
+.formSection{overflow-x:hidden}
+}
 
 /* --- 고객관리 (C2·C3) --- */
 .toolbarControls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}

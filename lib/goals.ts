@@ -439,7 +439,17 @@ export function applyGoalsToInput(input: PersonaInput, goals: FinancialGoal[]): 
 
   const childcare = findGoal(goals, 'childcare');
   if (childcare?.selected && childcare.type === 'childcare') {
-    const { 자녀수, 출산예정연도 } = childcare.details;
+    const { 자녀수, 출산예정연도, 월양육비직접설정, 월양육비 } = childcare.details;
+    /*
+     * 월 양육비 우선순위: **자녀별 입력 > 재무목표의 직접 설정 > 연령별 표.**
+     *
+     * `input.자녀월양육비` 는 가구 모델의 자녀별 값이 투영된 결과다. 그 값이 이미
+     * 있으면 목표 설정값으로 덮지 않는다 — 두 입력칸이 서로를 덮어쓰면 어느 값이
+     * 쓰였는지 화면에서 알 수 없다.
+     */
+    if (next.자녀월양육비 === null && 월양육비직접설정 && 월양육비 !== null && Number.isFinite(월양육비)) {
+      set('자녀월양육비', 월양육비);
+    }
     if (자녀수 !== null && Number.isInteger(자녀수)) set('자녀수', 자녀수);
     const [첫째, 둘째] = 출산예정연도;
     if (첫째 !== null && 첫째 !== undefined && Number.isFinite(첫째)) set('첫째출생연도', 첫째);

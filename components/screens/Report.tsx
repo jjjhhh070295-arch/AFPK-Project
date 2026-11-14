@@ -11,11 +11,12 @@ import u from "../ui/ui.module.css";
 import Icon from "../ui/Icon";
 import Heading from "../ui/Heading";
 import Disclaimer, { SourceList } from "../ui/Disclaimer";
+import RichText from "../ui/RichText";
 import { StatusBadge } from "../ui/Badges";
 
 /** 6단계 — 설계안 점검 */
 export default function Report() {
-  const { 배분, input, equity, housing, cashflow, selected, 대환적용, 대환금리, 투자수익률, 노후충격, 생활비방식, 생활수준, 보수적연금, 퇴직급여반영, 퇴직연금설정, 연금override, result, client } = usePlan();
+  const { 배분, input, equity, housing, cashflow, selected, 투자수익률, 노후충격, 생활비방식, 생활수준, 보수적연금, 퇴직급여반영, 퇴직연금설정, 연금override, result, client, plan } = usePlan();
   const 조달 = housing[selected];
   const sc = cashflow.시나리오[selected];
   const { 선택노후, 결론 } = result;
@@ -167,7 +168,7 @@ export default function Report() {
       </div>
 
       <section className={s.panel}>
-        <Heading tag="KEY NUMBERS" title="한눈에 보는 숫자 · 대환 전 기준" />
+        <Heading tag="KEY NUMBERS" title="한눈에 보는 숫자" />
         <div className={u.scrollTable}>
           <table>
             <thead>
@@ -323,6 +324,27 @@ export default function Report() {
           ))}
         </ul>
       </section>
+
+      {/* 함께 읽어야 하는 경고·확인 필요 항목. 문구에 섞인 마크다운 강조는 RichText 가 처리한다. */}
+      {(plan.warnings.length > 0 || plan.입력필요.length > 0) && (
+        <section className={s.panel}>
+          <Heading tag="CAUTIONS" title="함께 읽어야 할 주의·확인 사항">
+            <span className={s.badge}>{plan.warnings.length + plan.입력필요.length}건</span>
+          </Heading>
+          <ul className={s.checks}>
+            {plan.warnings.map((w) => (
+              <li key={w.code}>
+                <b>{w.수준}</b> — <RichText>{w.문구}</RichText>
+              </li>
+            ))}
+            {plan.입력필요.map((v) => (
+              <li key={`${v.구역}-${v.항목}`}>
+                <b>입력 필요</b> — {v.항목}: {v.이유}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className={s.panel}>
         <Heading tag="SOURCES" title="출처 목록">

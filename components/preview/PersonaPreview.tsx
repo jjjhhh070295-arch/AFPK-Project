@@ -21,7 +21,7 @@ import Allocation from "../screens/Allocation";
 import Report from "../screens/Report";
 import { steps } from "../screens/previewData";
 
-/** 화면 순서 = 재무설계 6단계 순서 */
+/** 화면 순서 — 화면 7개가 재무설계 6단계를 덮는다 (자산배분은 「실행」 단계) */
 function Screen({ active, go }: { active: number; go: (n: number) => void }) {
   switch (active) {
     case 0:
@@ -66,7 +66,7 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
           </div>
         </Link>
         <div className={portal.customerNav}><Link href="/">홈</Link>{readOnly ? <Link href="/login">로그인</Link> : <Link href="/clients">고객 목록</Link>}</div>
-        <p className={s.workspace}>재무설계 6단계</p>
+        <p className={s.workspace}>재무설계 6단계 · 화면 {steps.length}개</p>
         <nav aria-label="재무설계 단계">
           {steps.map((t, i) => (
             <button

@@ -272,6 +272,8 @@ export function normalizeClient(raw: unknown, legacyChecklist?: Record<string, b
   const 파생 = 입력만들기(household, goals);
   const input = 같은입력인가(채운입력, 파생) ? 채운입력 : 파생;
 
+  const isExample2 = base.isExample || base.id === EXAMPLE_CLIENT_ID;
+
   return {
     ...base,
     input,
@@ -282,10 +284,35 @@ export function normalizeClient(raw: unknown, legacyChecklist?: Record<string, b
     // 멱등이다 — 이미 있으면 그 값을 그대로 쓴다.
     allocation: ensureAllocation(base.allocation),
     schemaVersion: typeof base.schemaVersion === 'number' ? base.schemaVersion : SCHEMA_VERSION,
-    // 상담일은 수정일로 채우지 않는다. 기록이 없으면 미입력(null)이다.
-    lastConsultedAt: base.lastConsultedAt ?? null,
+    /**
+     * 상담일은 **수정일로 채우지 않는다.** 기록이 없으면 미입력(null)이다.
+     *
+     * 예외: 예시 고객은 자료 기준일(`asOfDate` = 2026-10-28)이 곧 상담 기록일이다.
+     * 이 기본값이 없으면 같은 고객이 `/demo` 에서는 2026.10.28, DB 경로에서는
+     * 「기록 없음」으로 보여 **출처가 두 개**가 된다 (실제로 그렇게 보였다).
+     */
+    lastConsultedAt: base.lastConsultedAt ?? (isExample2 ? `${household.asOfDate}T00:00:00.000Z` : null),
     submissionCase: base.submissionCase === true,
   };
+}
+
+/**
+ * 예시 고객 한 명에게만, **현재 버전보다 낮은 자료를 올릴 때만** 적용하는 기본값 보정.
+ *
+ * 왜 필요한가: DB 의 seed 레코드가 옛 값(내 집 마련 목표 시점 = 결혼 연도)을 담고
+ * 있어서, 같은 고객인데 `/demo`(=`sampleClient()`) 에서는 「시점 미확정」, DB 경로에서는
+ * 「2027년」으로 **설계가 갈렸다.**
+ *
+ * 왜 버전으로 가두는가: 현재 버전으로 저장된 자료에까지 적용하면 플래너가 **일부러**
+ * 넣은 목표 시점을 매번 지운다. 그래서 `schemaVersion` 이 현재 버전에 못 미칠 때,
+ * 즉 **지금 올리는 중일 때만** 한 번 보정한다.
+ *
+ * @param 저장버전 레코드에 적힌 `schemaVersion` (없으면 undefined)
+ */
+export function 예시고객기본값(client: ClientRecord, 저장버전?: number): ClientRecord {
+  if (!(client.isExample || client.id === EXAMPLE_CLIENT_ID)) return client;
+  if (typeof 저장버전 === 'number' && 저장버전 >= SCHEMA_VERSION) return client;
+  return 예시고객주택목표보정(client);
 }
 
 /**
@@ -359,7 +386,8 @@ function readClients(data: unknown, legacyChecklist?: Record<string, boolean>): 
   let dropped = 0;
   for (const raw of stored.clients) {
     const client = normalizeClient(raw, legacyChecklist);
-    if (client) clients.push(client);
+    const 저장버전 = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
+    if (client) clients.push(예시고객기본값(client, typeof 저장버전 === 'number' ? 저장버전 : undefined));
     else dropped += 1;
   }
   return { clients, dropped };

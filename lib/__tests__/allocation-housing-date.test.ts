@@ -78,9 +78,9 @@ describe('시점 미확정 목표는 월 배정에서 뺀다', () => {
     expect(v.주택상태).toBe('시점필요');
     expect(v.추천금액.주택).toBe(0);
     const 주택항목 = v.항목.find((i) => i.키 === '주택')!;
-    expect(주택항목.안내).toContain('시점 입력 필요');
+    expect(주택항목.안내).toContain('시점 미확정');
     expect(주택항목.부족).toBe(0);
-    expect(v.주의.join(' ')).toContain('시점이 비어 있습니다');
+    expect(v.주의.join(' ')).toContain('시점 미확정 목표');
   });
 
   it('월 필요 적립액이 1억 원대로 잡히지 않는다', () => {
@@ -304,9 +304,11 @@ describe('v2 → v3 마이그레이션 — 예시 고객 주택 목표 보정', 
     const 한번 = 예시고객주택목표보정(v2예시());
     expect(예시고객주택목표보정(한번)).toEqual(한번);
 
-    // v3 로 저장한 뒤 사용자가 결혼 연도를 직접 넣어도 지워지지 않는다
+    // **현재 버전으로 저장한 뒤** 사용자가 결혼 연도를 직접 넣으면 지워지지 않는다.
+    // (현재 버전에 못 미치는 자료는 올릴 때 한 번 보정한다 — seed 레코드가 그 경우다.)
     const 사용자가넣음 = {
       ...한번,
+      schemaVersion: STORAGE_VERSION,
       goals: 한번.goals.map((g) =>
         g.type === 'housing' ? { ...g, targetDate: String(한번.input.시작연도) } : g,
       ),

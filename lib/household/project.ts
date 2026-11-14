@@ -118,7 +118,8 @@ export function householdFromPersona(p: PersonaInput, opts: { 예시고객?: boo
     birthMonth: p.출생월,
     비용적용시작나이: 0,
     비용적용종료나이: p.양육비적용종료나이 ?? 18,
-    월양육비: null,
+    // 엔진 입력의 직접 입력값을 자녀별 칸에 되돌려 둔다 (왕복 무손실).
+    월양육비: p.자녀월양육비,
   }));
 
   const asset = (
@@ -275,6 +276,12 @@ export function personaFromHousehold(h: HouseholdPlanInput): PersonaInput {
     남편연금개시나이: 수(연금개시(나), defaultInput.남편연금개시나이),
     아내연금개시나이: 수(연금개시(sp ?? null), defaultInput.아내연금개시나이),
 
+    // 자녀별 「월 양육비」가 하나라도 있으면 그 값을 쓴다 (우선순위 1).
+    // 자녀마다 다르면 가장 큰 값을 쓴다 — 비용을 낮춰 설계를 좋아 보이게 하지 않는다.
+    자녀월양육비: (() => {
+      const 값들 = 자녀들.map(c => c.월양육비).filter((v): v is number => v !== null && Number.isFinite(v));
+      return 값들.length > 0 ? Math.max(...값들) : null;
+    })(),
     자녀수: 자녀들.length,
     첫째출생연도: 수(자녀들[0]?.birthYear ?? null, defaultInput.첫째출생연도),
     둘째출생연도: 수(자녀들[1]?.birthYear ?? null, defaultInput.둘째출생연도),

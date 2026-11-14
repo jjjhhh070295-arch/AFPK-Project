@@ -6,6 +6,7 @@ import { 자산군들, 집중한도, type 자산군 } from "../../lib/allocation
 import { 배분항목키들 } from "../../lib/allocation/allocation";
 import { 노후연결만들기 } from "../../lib/allocation/link";
 import { 만원파싱, 만원표시 } from "../../lib/money";
+import RichText from "../ui/RichText";
 import { formatKRW, formatMan } from "../../lib/format";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
@@ -110,7 +111,11 @@ function GoalTab() {
             onChange={(e) => 바꾸기(item.키, Number(e.target.value))}
             style={{ width: "100%", accentColor: "#285bd3" }}
           />
-          {item.안내 && <p className={`${a.recommend} ${a.changed}`}>{item.안내}</p>}
+          {item.안내 && (
+            <p className={`${a.recommend} ${a.changed}`}>
+              <RichText>{item.안내}</RichText>
+            </p>
+          )}
           <p className={a.recommend}>
             추천 {formatKRW(item.추천)}
             {item.금액 !== item.추천 && (
@@ -207,7 +212,9 @@ function GoalTab() {
 
       <ul className={a.warn}>
         {배분.안전.주의.map((w) => (
-          <li key={w}>{w}</li>
+          <li key={w}>
+            <RichText>{w}</RichText>
+          </li>
         ))}
       </ul>
 
@@ -597,7 +604,9 @@ export default function Allocation() {
 
       <ul className={a.warn}>
         {배분.주의.map((w) => (
-          <li key={w}>{w}</li>
+          <li key={w}>
+            <RichText>{w}</RichText>
+          </li>
         ))}
       </ul>
     </section>

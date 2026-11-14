@@ -9,6 +9,8 @@
  * - 제출 사례는 예시 고객 한 명만, 자동으로 다른 고객을 지정하지 않는다.
  */
 
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -326,5 +328,46 @@ describe('입력이 가구 모델과 어긋나면 가구 모델을 따른다', (
     for (const key of Object.keys(defaultInput) as (keyof typeof defaultInput)[]) {
       expect(personaFromHousehold(h)[key], key).toEqual(고친입력[key]);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// seed 레코드가 앱의 예시 고객과 같아야 한다
+// ---------------------------------------------------------------------------
+
+describe('supabase/seed.sql 의 예시 고객', () => {
+  /**
+   * 전에는 seed 가 낡아서 내 집 마련 목표 시점이 「2027년」으로 남아 있었고,
+   * 같은 고객인데 `/demo`(sampleClient) 와 DB 경로의 **설계가 갈렸다.**
+   * 이 테스트가 그 어긋남을 다시 막는다.
+   */
+  const sql = readFileSync('supabase/seed.sql', 'utf8');
+  const 레코드 = (() => {
+    const 시작 = sql.indexOf('{"id":"LP-2026-0004"');
+    const 끝 = sql.indexOf("'::jsonb", 시작);
+    return JSON.parse(sql.slice(시작, 끝).replace(/''/g, "'")) as ClientRecord;
+  })();
+
+  it('앱의 sampleClient() 와 같다', () => {
+    expect(레코드).toEqual(sampleClient());
+  });
+
+  it('현재 스키마 버전·제출 사례·상담일을 담는다', () => {
+    expect(레코드.schemaVersion).toBe(STORAGE_VERSION);
+    expect(레코드.submissionCase).toBe(true);
+    expect(레코드.lastConsultedAt).toBe('2026-10-28T00:00:00.000Z');
+    expect(레코드.household.members).toHaveLength(2);
+  });
+
+  it('내 집 마련 목표 시점이 비어 있다 — /demo 와 같다', () => {
+    const 주택 = 레코드.goals.find(g => g.type === 'housing')!;
+    expect(주택.targetDate).toBeNull();
+    expect(주택.targetAmount).toBe(1_400_000_000);
+  });
+
+  it('seed 를 그대로 읽어도 같은 레코드가 나온다', () => {
+    const 읽은것 = normalizeClient(레코드)!;
+    expect(읽은것.input).toEqual(sampleClient().input);
+    expect(읽은것.submissionCase).toBe(true);
   });
 });

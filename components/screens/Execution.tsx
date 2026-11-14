@@ -117,7 +117,7 @@ export default function Execution() {
               ))}
             </div>
             <p className={s.note}>
-              5단계 자산배분에서 적용한 금액입니다 (적용 시각{" "}
+              6단계 자산배분 화면에서 적용한 금액입니다 (적용 시각{" "}
               {new Date(배분.적용!.적용시각).toLocaleString("ko-KR")}). 배분을 다시 적용하면 이 금액도 바뀝니다.
             </p>
           </>

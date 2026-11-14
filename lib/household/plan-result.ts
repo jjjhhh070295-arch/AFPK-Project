@@ -24,6 +24,8 @@ import { 월예산계산, 지속가능월배분 } from '../allocation/budget';
 import { ensureAllocation, 배분보기만들기, type 배분보기 } from '../allocation/allocation';
 import { 리포트배분만들기, 노후연결만들기, type 리포트배분, type 노후연결 } from '../allocation/link';
 import { selectedGoals, type FinancialGoal } from '../goals';
+import { formatPct } from '../format';
+import { 만원라벨 } from '../money';
 import type { PersonaInput } from '../data/persona';
 import type { PlanSettings } from '../plan';
 import { policyProfile, type PolicyProfile } from './policy';
@@ -194,6 +196,36 @@ function 지표(
     실질: args.실질 ?? null,
     기준연도: args.기준연도 ?? null,
   };
+}
+
+/**
+ * 지표 한 줄을 화면에 쓰는 문자열로 바꾼다.
+ *
+ * 금액은 **만원 단위 공통 formatter** 를 쓴다 — 사실 표가 「1,495,996 원/월」처럼
+ * 원 단위로 보이던 문제를 막는다 (10쪽 「차트·비교·FAQ·리포트는 같은 formatter」).
+ */
+export function 지표표시(m: Metric): string {
+  if (m.값 === null) return '미입력';
+  switch (m.단위) {
+    case '원':
+      return 만원라벨(m.값);
+    case '원/월':
+      return 만원라벨(m.값, '월');
+    case '원/년':
+      return 만원라벨(m.값, '연');
+    case '비율':
+      return formatPct(m.값);
+    case '년':
+      return `${m.값}년`;
+    case '세':
+      return `${m.값}세`;
+    case '개월':
+      return `${m.값}개월`;
+    case '건':
+      return `${m.값}건`;
+    default:
+      return m.값.toLocaleString('ko-KR');
+  }
 }
 
 /** metricId 로 지표 하나를 찾는다. 없으면 undefined. */

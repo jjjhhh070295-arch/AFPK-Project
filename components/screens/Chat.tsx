@@ -4,6 +4,8 @@ import { useState } from "react";
 import { 상담범위 } from "../../lib/data/checklist";
 import { ruleBasedAdvisor, type AdvisorContext } from "../../lib/advisor";
 import { faq답들, 숨긴faq, 제외질문 } from "../../lib/household/faq";
+import { 지표표시 } from "../../lib/household/plan-result";
+import RichText from "../ui/RichText";
 import AdvisorAsk from "./AdvisorAsk";
 import { formatKRW } from "../../lib/format";
 import { 프로필만들기, 한줄소개 } from "../../lib/household/profile";
@@ -140,8 +142,11 @@ export default function Chat() {
               <span className={s.aiLabel}>
                 <Icon kind={6} /> 라이프플랜 AI
               </span>
+              {/* 마크다운 강조(`**`)를 별표로 내보내지 않는다 */}
               {답.본문.map((p, i) => (
-                <p key={i}>{p}</p>
+                <p key={i}>
+                  <RichText>{p}</RichText>
+                </p>
               ))}
               {답.누락.length > 0 && (
                 <p className={s.note}>
@@ -149,18 +154,23 @@ export default function Chat() {
                   {!readOnly && <a href={`/clients/${client.id}/edit#${답.누락[0]!.구역}`}>입력 화면으로 이동 ↗</a>}
                 </p>
               )}
+              {/* 사실 표 — 금액은 공통 만원 formatter 를 쓴다 */}
               <div className={s.chips}>
                 {답.인용.map((m) => (
                   <span key={`${m.metricId}-${m.memberId ?? ""}`}>
-                    {m.라벨} <b>{m.값 === null ? "미입력" : m.값.toLocaleString("ko-KR")}</b>
-                    <small> {m.단위}</small>
+                    {m.라벨} <b>{지표표시(m)}</b>
                   </span>
                 ))}
               </div>
-              {답.출처.length > 0 && (
+              {답.계산근거.length > 0 && (
                 <p className={s.note} style={{ marginTop: 12 }}>
-                  근거 출처 {답.출처.map((id) => `[${id}]`).join(" ")}
-                  <InfoTip label="아래 출처 목록에서 전체 주소를 확인할 수 있습니다." sources={답.출처} />
+                  계산 근거 — {답.계산근거.join(" · ")}
+                </p>
+              )}
+              {답.출처.length > 0 && (
+                <p className={s.note} style={{ marginTop: 8 }}>
+                  인용 출처 {답.출처.map((id) => `[${id}]`).join(" ")}
+                  <InfoTip label="이 답이 실제로 쓴 값의 출처입니다. 아래 출처 목록에서 전체 주소를 확인할 수 있습니다." sources={답.출처} />
                 </p>
               )}
             </div>

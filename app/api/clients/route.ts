@@ -11,7 +11,7 @@
 import type { NextRequest } from 'next/server';
 
 import { getSession } from '@/lib/auth';
-import { normalizeClient } from '@/lib/client-migrate';
+import { normalizeClient, 제출사례지정 } from '@/lib/client-migrate';
 import { makeRepo } from '@/lib/db/repo';
 import { db설정읽기 } from '@/lib/db/supabase';
 import type { ClientRecord } from '@/lib/plan';
@@ -46,7 +46,14 @@ export async function GET() {
   const p = await 준비();
   if (!p.ok) return p.res;
   const clients = await p.repo.고객목록(p.ownerId);
-  return Response.json({ clients, 저장소: 'db' });
+  /*
+   * 제출 사례 기본 지정 (팀 결정 D1).
+   *
+   * `제출사례지정` 은 **아무도 지정되지 않았을 때만** 예시 고객을 켠다. 사용자가
+   * 고른 고객이 있으면 그 지정이 그대로 이긴다. 그래서 `supabase/migrations/
+   * 0002_household_schema.sql` 을 실행하지 않아도 고정 카드가 보인다.
+   */
+  return Response.json({ clients: 제출사례지정(clients), 저장소: 'db' });
 }
 
 export async function POST(request: NextRequest) {

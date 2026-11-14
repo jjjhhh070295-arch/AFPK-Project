@@ -72,17 +72,26 @@ export function 연생활비(p: PersonaInput, 연도: number): number {
  *
  * 만 7세 이후 금액은 자료(0~6세) 밖이라 6세 금액을 유지한 **가정**이다 —
  * `양육비가정구간` 이 그 연도를 돌려주고 화면이 「가정」으로 표시한다.
+ *
+ * `자녀월양육비` 를 직접 입력했으면 **연령별 표 대신 그 금액**을 쓴다(물가 반영).
+ * 입력 자리가 두 곳(재무목표·자녀별)이지만 계산에 들어오는 값은 이 한 칸이다.
  */
 export function 연양육비(p: PersonaInput, 연도: number): number {
   const 종료 = p.양육비적용종료나이;
+  const 직접 = p.자녀월양육비;
   const one = (출생: number) => {
     const age = 연도 - 출생;
     if (age < 0) return 0;
     if (종료 !== null && 종료 !== undefined && age > 종료) return 0;
+    const 월할 = age === 0 ? (13 - p.출생월) / 12 : 1;
+    if (직접 !== null && 직접 !== undefined && Number.isFinite(직접)) {
+      // 직접 입력값은 **설계 시작 연도 기준**으로 보고 물가만 얹는다.
+      // (표는 2023년 기준이라 기준연도가 다르다.)
+      return 직접 * 12 * Math.pow(1 + p.물가상승률, 연도 - p.시작연도) * 월할;
+    }
     const 행 = 월양육비[Math.min(age, 6)];
     if (!행) throw new Error(`양육비 표에 만 ${age}세 값이 없습니다`);
     const 월액 = 행.금액;
-    const 월할 = age === 0 ? (13 - p.출생월) / 12 : 1;
     return 월액 * 12 * Math.pow(1 + p.물가상승률, 연도 - 양육비기준연도) * 월할;
   };
   return 출생연도들(p).reduce((합, 출생) => 합 + one(출생), 0);
@@ -93,6 +102,8 @@ export function 연양육비(p: PersonaInput, 연도: number): number {
  * 화면·리포트에 「만 7세 이후 양육비는 6세 금액 유지 가정」으로 표시하는 데 쓴다.
  */
 export function 양육비가정구간(p: PersonaInput): { 연도: number; 나이: number }[] {
+  // 직접 입력값을 쓰면 연령별 표를 타지 않으므로 「6세 금액 유지」 가정도 없다.
+  if (p.자녀월양육비 !== null && p.자녀월양육비 !== undefined) return [];
   const 종료 = p.양육비적용종료나이;
   const out: { 연도: number; 나이: number }[] = [];
   for (const 연도 of 연도목록(p)) {

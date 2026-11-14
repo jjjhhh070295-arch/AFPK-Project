@@ -169,12 +169,16 @@ function ChildcarePanel({ goal, onChange, 계획연도, 물가상승률 }: { goa
   return (
     <>
       <p className={g.reference}>
-        <b>통계 참고값 · 영유아 1인당 월평균 양육비 {formatKRW(영유아월양육비참고값.금액)}</b>
+        {/* 안내 금액과 「평균값 적용」이 넣는 값이 같아야 한다 —
+            formatKRW 는 만원 미만을 버려 807,000원을 「81만 원」으로 보여 줬다. */}
+        <b>통계 참고값 · 영유아 1인당 월평균 양육비 {만원라벨(영유아월양육비참고값.금액, '월')}</b>
         {영유아월양육비참고값.기준연도}년 기준 · {영유아월양육비참고값.출처}
         {' '}(<a href={영유아월양육비참고값.url} target="_blank" rel="noreferrer noopener">원문 보기</a>)
         <br />{영유아월양육비참고값.범위}
-        <br />{계획연도}년 물가 환산 참고치 {formatKRW(환산)} — <strong>환산액이며 통계 원문 값이 아닙니다.</strong>
-        <br />기본 계산은 기존 모델의 연령별 월 양육비 표를 씁니다. 아래 「월 양육비 직접 설정」을 켤 때만 이 값이 표를 대체합니다. 정부 지원금은 비용과 분리해 표시하고 순비용에서만 차감합니다.
+        <br />{계획연도}년 물가 환산 참고치 {만원라벨(환산, '월')} — <strong>환산액이며 통계 원문 값이 아닙니다.</strong>
+        <br />기본 계산은 연령별 월 양육비 표를 씁니다. 아래 「월 양육비 직접 설정」을 켜면 이 값이 표를 대체합니다.
+        <br /><strong>우선순위: 「정보 수정 → 자녀」의 자녀별 월 양육비 &gt; 여기의 직접 설정 &gt; 연령별 표.</strong> 자녀별 값이 입력돼 있으면 여기 값은 쓰이지 않습니다.
+        <br />정부 지원금은 비용과 분리해 표시하고 순비용에서만 차감합니다.
         <span className={g.refActions}>
           <button type="button" className={g.apply} disabled={!canApplyChildcareAverage(goal)} onClick={() => onChange(applyChildcareAverage(goal))}>
             평균값 적용

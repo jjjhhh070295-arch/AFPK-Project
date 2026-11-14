@@ -212,6 +212,8 @@ export default function HouseholdForm({ household: h, onChange, goalPicker, prof
         <p>
           이미 있는 자녀와 계획 중인 자녀를 나눠 등록합니다. 양육비는 적용 연령·기간이 끝나면 종료됩니다. 만 7세 이후
           금액은 자료(육아정책연구소 0~6세) 밖이라 6세 금액을 유지한 <b>가정</b>입니다.
+          <br />
+          <b>월 양육비 우선순위: 아래 자녀별 입력 &gt; 재무목표 「자녀 출산·양육」의 직접 설정 &gt; 연령별 표.</b>
         </p>
         {h.children.length === 0 && <p className={s.storageNote}>등록한 자녀가 없습니다. 자녀 계획이 없으면 비워 두세요.</p>}
         {h.children.map((c, i) => (
@@ -820,7 +822,7 @@ function ChildFields({
           period="월"
           value={c.월양육비}
           onChange={v => onChange(x => ({ ...x, 월양육비: v }))}
-          hint="비워 두면 연령별 양육비 표를 씁니다. 80.7 처럼 소수로 적을 수 있습니다."
+          hint="이 값이 가장 먼저 쓰입니다 (자녀별 입력 > 재무목표의 직접 설정 > 연령별 표). 비워 두면 다음 순위를 따릅니다. 80.7 처럼 소수로 적을 수 있습니다."
         />
       </div>
       <div className={s.rowFoot}>

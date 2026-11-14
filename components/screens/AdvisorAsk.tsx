@@ -12,6 +12,7 @@
  */
 
 import { useId, useState } from 'react';
+import RichText from '../ui/RichText';
 import { usePlan } from '../PlanContext';
 import { 질문길이상한 } from '../../lib/gemini';
 import u from '../ui/ui.module.css';
@@ -131,7 +132,9 @@ export default function AdvisorAsk() {
             <div className={u.askFallback}>
               <b>{상태.대체.질문}</b>
               {상태.대체.답.본문.map((문단, i) => (
-                <p key={i}>{문단}</p>
+                <p key={i}>
+                  <RichText>{문단}</RichText>
+                </p>
               ))}
               <div className={s.chips}>
                 {상태.대체.답.근거.map(g => (
