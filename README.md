@@ -47,6 +47,9 @@ npm run build       # 프로덕션 빌드
 | `/clients` · `/clients/new` | 고객 목록·검색 / 신규 등록 | 필요 | `localStorage` |
 | `/clients/[clientId]` · `/clients/[clientId]/edit` | 해당 고객의 6단계 화면 / 수정 | 필요 | `localStorage` |
 | `GET /api/market/housing` · `/api/market/vehicle` | 시세 조회 프록시 | 필요 (없으면 401) | — |
+| `GET /api/market/apartments` | **지역 안 단지명 자동완성** (지역코드 필수) | 필요 (없으면 401) | — |
+| `GET`·`POST /api/clients` | 고객 자료 (DB 설정 시) | 필요 | Supabase |
+| `POST /api/advisor` | 「직접 질문하기」 (Gemini + 서버 수치 검증) | 필요 | — |
 
 로그인은 서버 인증입니다 — `lib/auth.ts` 의 HMAC-SHA256 서명 쿠키 `lifeplan_session`
 (httpOnly, 8시간)과 `app/clients/layout.tsx` 의 서버 redirect. 다만 고객 자료는 서버에
@@ -148,6 +151,29 @@ docs/
   AUDIT.md                Phase 0 착수 전 현황 점검
   VERIFICATION.md         엑셀 대조 결과 · 자료 간 불일치 기록
 ```
+
+## 가구 모델 — 고객마다 달라지는 설계
+
+```
+공유 등록/수정 폼 → HouseholdPlanInput → calculateHouseholdPlan → PlanResult
+                   → 대시보드 · 상담 · 주거비교 · 실행 · 자산배분 · 리포트 · FAQ · AI
+```
+
+- 1~2인 **구성원 목록**이 중심이다. 1인 가구에 0원짜리 가짜 배우자를 만들지 않는다.
+- 가구 구성(`householdType`)과 혼인 상태(`maritalStatus`)는 **별개 항목**이다.
+- 교원 호봉·수당·공무원연금 추정은 고용 유형에서 **「교원 상세 추정」을 직접 고를 때만**
+  쓴다. 직업 이름으로 세금·수당·연금 자격을 추정하지 않는다.
+- 계산은 **한 번만** 한다 (`components/PlanContext.tsx`). 화면·FAQ·AI·리포트가 같은
+  `PlanResult` 를 읽으므로 수치가 어긋날 수 없다.
+- 결과 상태는 **계산 완료 / 입력 필요 / 해당 없음**. 입력이 없으면 숫자를 만들지 않고
+  누락 항목과 입력 구역을 알려 준다.
+- 금액은 화면에서 **만원**으로 받고 저장은 **정수 원**이다 (`lib/money.ts`).
+  80.7 → 807,000원. 1만원 배수 제약이 없고, 미입력(null)·0·오류를 구분한다.
+- 공통 가정(물가·금리·수익률·소득 증가)은 정책 프로필 `team-2026.1` 로 잠근다.
+  **팀 기준이며 대회 공식값이 아니다.** 고객 정보를 수정해도 바뀌지 않는다.
+
+저장 버전은 `lifeplan.clients.v4` 다. 자세한 내용:
+`docs/CHANGE-LOG-generalization.md` · `docs/CASE-NUMBERS.md` · `docs/AI-VERIFICATION-LOG.md`.
 
 ## 계산 엔진
 
@@ -470,6 +496,22 @@ Open API → 인증키 발급.
 2. `VehicleMarketProvider` 를 구현한 provider 파일을 하나 추가합니다.
 3. 인증키 환경변수를 `.env.example` 과 배포 환경에 등록하고 `VEHICLE_MARKET_PROVIDER` 를 그 이름으로 바꿉니다.
 4. UI 는 그대로 씁니다 — provider 교체만으로 조회 결과가 들어옵니다.
+
+## 검사 명령
+
+```bash
+npm run lint         # eslint
+npm run typecheck    # tsc --noEmit
+npm test             # vitest (995개)
+npm run build        # next build
+npm run check:secrets  # 빌드 산출물에 서버 전용 환경변수 이름·키 값 패턴이 없는지
+```
+
+`npm run check:secrets` 는 `npm run build` 뒤에 돌린다. `.next/static` 에서
+`MOLIT_REAL_ESTATE_API_KEY`·`GEMINI_API_KEY`·`SUPABASE_SERVICE_ROLE_KEY` 같은
+**이름**과 `sb_secret_`·`AIza`·`serviceKey=` 같은 **값 패턴**을 찾는다.
+값이 없어도 이름이 클라이언트 번들에 남아 있으면 누군가 `NEXT_PUBLIC_` 으로 바꾸는
+순간 값이 따라 나가기 때문이다.
 
 ## 배포
 
