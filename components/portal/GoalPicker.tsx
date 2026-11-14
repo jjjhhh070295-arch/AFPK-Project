@@ -39,6 +39,8 @@ import {
 import LandPermitNotice from '../ui/LandPermitNotice';
 import HousingLookup from './HousingLookup';
 import VehicleLookup from './VehicleLookup';
+import MoneyInput from '../ui/MoneyInput';
+import { 만원라벨, 만원파싱, 만원표시 } from '@/lib/money';
 import g from './goals.module.css';
 
 type Props = {
@@ -52,14 +54,14 @@ type Props = {
 const num = (v: string): number | null => (v.trim() === '' ? null : Number(v));
 const str = (v: number | null): string => (v === null ? '' : String(v));
 
-function Amount({ label, value, onChange, hint }: { label: string; value: number | null; onChange: (v: number | null) => void; hint?: string }) {
-  const id = useId();
-  return (
-    <label className={g.field} htmlFor={id}>
-      <span>{label}{hint && <em>{hint}</em>}</span>
-      <input id={id} type="number" min={0} max={100_000_000_000} step={10_000} inputMode="numeric" placeholder="원 단위" value={str(value)} onChange={e => onChange(num(e.target.value))} />
-    </label>
-  );
+/**
+ * 금액 칸은 전부 공통 `MoneyInput`(만원 입력 · 정수 원 저장)을 쓴다.
+ *
+ * 이전에는 `type="number" step={10_000}` 이어서 「평균값 적용」이 채우는
+ * 807,000원(80.7만원)을 브라우저가 거부했다 (로드맵 E7 에서 재현한 결함).
+ */
+function Amount({ label, value, onChange, hint, period }: { label: string; value: number | null; onChange: (v: number | null) => void; hint?: string; period?: '월' | '연' }) {
+  return <MoneyInput className={g.field} label={label} hint={hint} period={period ?? ''} value={value} onChange={onChange} />;
 }
 
 function Text({ label, value, onChange, placeholder, maxLength = 60 }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; maxLength?: number }) {
@@ -87,8 +89,20 @@ function CommonFields({ goal, set }: { goal: FinancialGoal; set: (patch: Partial
           <input id={dateId} type="text" inputMode="numeric" maxLength={7} placeholder="예: 2029 또는 2029-03" value={goal.targetDate ?? ''} onChange={e => set({ targetDate: e.target.value.trim() === '' ? null : e.target.value })} />
         </label>
         <label className={g.field} htmlFor={amountId}>
-          <span>목표 금액 {금액고정 && <em>상세 합계로 자동 계산</em>}</span>
-          <input id={amountId} type="number" min={0} max={100_000_000_000} step={10_000} inputMode="numeric" placeholder="원 단위" readOnly={금액고정} value={str(goal.targetAmount)} onChange={e => set({ targetAmount: num(e.target.value) })} />
+          <span>목표 금액 <em>만원{금액고정 ? ' · 상세 합계로 자동 계산' : ''}</em></span>
+          <input
+            id={amountId}
+            type="text"
+            inputMode="decimal"
+            placeholder="미입력"
+            readOnly={금액고정}
+            value={만원표시(goal.targetAmount)}
+            onChange={e => {
+              const r = 만원파싱(e.target.value);
+              if (r.상태 !== '오류') set({ targetAmount: r.값 });
+            }}
+          />
+          <small>{만원라벨(goal.targetAmount)}</small>
         </label>
         <label className={g.field} htmlFor={priorityId}>
           <span>우선순위</span>
@@ -185,7 +199,7 @@ function ChildcarePanel({ goal, onChange, 계획연도, 물가상승률 }: { goa
         ))}
       </div>
       <div className={g.row}>
-        <Amount label="월 양육비 (자녀 1인)" value={d.월양육비} onChange={v => setDetail({ 월양육비: v })} hint="참고값 적용 가능" />
+        <Amount label="월 양육비 (자녀 1인)" period="월" value={d.월양육비} onChange={v => setDetail({ 월양육비: v })} hint="참고값 적용 가능 · 80.7 처럼 소수로 적을 수 있습니다" />
         <div className={g.field}>
           <span>계산 방식</span>
           <label className={g.toggle}>

@@ -15,10 +15,12 @@ import {
   은퇴후생활비비율,
   연금세액공제한도,
   퇴직연금기본,
+  패널주거포함,
 } from "../../lib/calc/retirement";
 import type { ScenarioKey } from "../../lib/calc/housing";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
 import { 공무원기준소득월액 } from "../../lib/data/pension";
+import { 노후생활비참고값, 노후참고생활비 } from "../../lib/household/policy";
 import { usePlan } from "../PlanContext";
 import CashflowChart from "../charts/CashflowChart";
 import RetirementChart from "../charts/RetirementChart";
@@ -42,8 +44,6 @@ export default function Compare() {
     cashflow,
     selected,
     select,
-    대환금리,
-    set대환금리,
     투자수익률,
     set투자수익률,
     노후충격,
@@ -66,10 +66,13 @@ export default function Compare() {
     연금override,
     set연금override,
     client,
+    readOnly,
   } = usePlan();
 
   const { 노후, 선택노후, 적립, 적자, 결론 } = result;
   const 은퇴직전 = 은퇴직전생활비(input);
+  // 1인 가구에 부부 참고값을 쓰지 않는다 (E3 완료 조건).
+  const 가구기준 = input.가구인원 >= 2 ? ("부부" as const) : ("1인" as const);
 
   return (
     <>
@@ -260,33 +263,76 @@ export default function Compare() {
           </div>
         </div>
 
+        {/* E3: 「노후 생활비 참고값」 — 1인/부부가 가구 인원으로 갈리고,
+            자료연도(2024)와 주관적 필요액이라는 점을 함께 적는다. */}
         <p className={s.note} style={{ marginBottom: 18 }}>
-          필요 생활비 기준 — <b>모두 2026년 실질 가치</b>입니다.{" "}
+          필요 생활비 기준 —{" "}
           {생활비방식 === "직전70" ? (
             <>
-              은퇴 직전({은퇴직전.연도}년) 생활비 월 {formatMan(은퇴직전.금액실질 / 12)}의{" "}
+              은퇴 직전({은퇴직전.연도}년) 생활비 월 {formatMan(은퇴직전.금액실질 / 12)}(2026년 실질)의{" "}
               {formatPct(은퇴후생활비비율, 0)} = <b>월 {formatMan((은퇴직전.금액실질 * 은퇴후생활비비율) / 12)}</b>{" "}
               <small className={u.muted}>
                 (명목 월 {formatMan((은퇴직전.금액 * 은퇴후생활비비율) / 12)}, {은퇴직전.연도}년)
               </small>
+              . 이 방식은 주거비가 들어 있지 않아 주거비를 따로 더합니다.
             </>
           ) : (
             <>
-              국민노후보장패널 부부 {생활수준} <b>월{" "}
-              {formatMan(생활수준 === "적정" ? 노후기준.적정월생활비 : 노후기준.최소월생활비)}</b>
+              노후 생활비 참고값 — {가구기준} {생활수준}{" "}
+              <b>월 {formatMan(노후참고생활비(가구기준, 생활수준))}</b>{" "}
+              <small className={u.muted}>(자료연도 {노후생활비참고값.자료연도}년 가격)</small>. 참고값에 포함된 주거분{" "}
+              {formatPct(패널주거포함.비율, 1)}를 뺀 뒤 선택한 주거안의 실제 주거비를 더합니다.
             </>
           )}
           <InfoTip
-            label={`두 방식 모두 주거비는 따로 더합니다. 2026년 실질로 보면 「은퇴 직전 70%」(월 ${(
-              (은퇴직전.금액실질 * 은퇴후생활비비율) /
-              12 /
-              10_000
-            ).toFixed(1)}만)가 패널 적정(월 ${(노후기준.적정월생활비 / 10_000).toFixed(
-              1,
-            )}만)보다 낮습니다. 기본값은 이 가구의 실제 소비 수준을 따르는 「은퇴 직전 70%」입니다.`}
+            label={`${노후생활비참고값.설명} ${노후생활비참고값.주거비주의} ${패널주거포함.처리} 주거 포함분은 이 서비스의 생활비 비목 표에서 계산했습니다 — ${패널주거포함.분자.toLocaleString()}원 ÷ ${패널주거포함.분모.toLocaleString()}원 = ${(패널주거포함.비율 * 100).toFixed(1)}%.`}
             sources={[노후기준.출처id]}
           />
         </p>
+
+        <div className={s.three} style={{ marginBottom: 18 }}>
+          {(["최소", "적정"] as const).map((수준) => (
+            <div key={수준}>
+              <span className={s.eyebrow}>
+                {가구기준} {수준}
+              </span>
+              <h3>{formatMan(노후참고생활비(가구기준, 수준))}</h3>
+              <p>
+                {노후생활비참고값.자료연도}년 가격 · 주관적 필요 생활비
+                {!readOnly && (
+                  <>
+                    <br />
+                    <button
+                      type="button"
+                      className={s.badge}
+                      onClick={() => {
+                        set생활비방식("패널");
+                        set생활수준(수준);
+                      }}
+                    >
+                      이 값으로 계산
+                    </button>
+                  </>
+                )}
+              </p>
+            </div>
+          ))}
+          <div>
+            <span className={s.eyebrow}>이 가구의 실제 소비 기준</span>
+            <h3>{formatMan((은퇴직전.금액실질 * 은퇴후생활비비율) / 12)}</h3>
+            <p>
+              은퇴 직전 생활비의 {formatPct(은퇴후생활비비율, 0)} · 2026년 실질
+              {!readOnly && (
+                <>
+                  <br />
+                  <button type="button" className={s.badge} onClick={() => set생활비방식("직전70")}>
+                    이 값으로 계산
+                  </button>
+                </>
+              )}
+            </p>
+          </div>
+        </div>
 
         {/* 공적연금 추정 */}
         <div className={s.grid} style={{ gap: "0 32px" }}>
