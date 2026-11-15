@@ -17,6 +17,7 @@
  */
 
 import { 현금흐름, 양육비가정구간, type 현금흐름결과 } from '../calc/cashflow';
+import { 입력만들기, type PlanSettings } from '../plan';
 import { 결혼시점자기자금, type 자기자금 } from '../calc/equity';
 import { 주거조달, type ScenarioKey, type 조달 } from '../calc/housing';
 import { 나이설정, 적자연도, 노후결론만들기, 은퇴비교, 은퇴시뮬레이션, 은퇴전적립, 패널주거포함, type 노후결론, type 적립결과, type 은퇴시뮬레이션결과 } from '../calc/retirement';
@@ -27,9 +28,7 @@ import { selectedGoals, type FinancialGoal } from '../goals';
 import { formatPct } from '../format';
 import { 만원라벨 } from '../money';
 import type { PersonaInput } from '../data/persona';
-import type { PlanSettings } from '../plan';
 import { policyProfile, type PolicyProfile } from './policy';
-import { personaFromHousehold } from './project';
 import { 구성원사건만들기, 가구연금공백, 가구은퇴시작, type 구성원사건 } from './retirement';
 import { 부족한입력, type 부족입력 } from './validate';
 import {
@@ -251,6 +250,8 @@ export type 계산입력 = {
   allocation?: unknown;
   /** 날짜 의존 계산(목표까지 남은 개월)의 기준 시각 */
   오늘?: Date;
+  /** 등록 당시 희망 매매가. 현재 설계값으로 되돌리는 값이 아니다. */
+  등록시희망매매가?: number | null;
 };
 
 /**
@@ -259,7 +260,8 @@ export type 계산입력 = {
 export function calculateHouseholdPlan(args: 계산입력): PlanResult {
   const { clientId, household, goals, settings } = args;
   const policy = policyProfile(household.policyProfileId);
-  const input = personaFromHousehold(household);
+  // 저장·재조회와 같은 입력. 목표에 적용한 매매가가 가구 칸만 보던 경로에서 빠지지 않게 한다.
+  const input = 입력만들기(household, goals, args.등록시희망매매가);
   const 선택 = settings.selected;
   const 메타: 메타 = {
     inputVersion: 입력버전(household, goals, settings),

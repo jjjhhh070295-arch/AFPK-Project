@@ -119,6 +119,9 @@ export default function Execution() {
             <p className={s.note}>
               6단계 자산배분 화면에서 적용한 금액입니다 (적용 시각{" "}
               {new Date(배분.적용!.적용시각).toLocaleString("ko-KR")}). 배분을 다시 적용하면 이 금액도 바뀝니다.
+              {배분.적용?.기준희망매매가 !== undefined && 배분.적용.기준희망매매가 !== input.희망매매가 && (
+                <> 이 적용은 주택 가격 {formatKRW(배분.적용.기준희망매매가)} 기준입니다. 지금 설계 가격은 {formatKRW(input.희망매매가)}이라, 다시 적용하기 전까지는 이전 조건입니다.</>
+              )}
             </p>
           </>
         )}

@@ -12,6 +12,8 @@ import s from "./preview.module.css";
 import Icon from "../ui/Icon";
 import Stepper from "../ui/Stepper";
 import { 한줄소개 } from "../../lib/household/profile";
+import { 매매가충돌 } from "../../lib/housing-price";
+import { formatKRW } from "../../lib/format";
 import Chat from "../screens/Chat";
 import Information from "../screens/Information";
 import Dashboard from "../screens/Dashboard";
@@ -51,6 +53,7 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
   const [active, setActive] = useState(() => initialStep ?? stepFromParam(params.get("step")));
   const { selected, input, client } = usePlan();
   const meta = steps[active]!;
+  const 가격충돌 = 매매가충돌(client.household, client.goals, client.initialInput?.희망매매가);
 
   return (
     <div className={s.app}>
@@ -120,6 +123,12 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
             : <div className={portal.customerNav} data-print="hide"><Link href="/clients">← 고객 목록</Link><Link href={`/clients/${client.id}/edit`}>고객 정보 수정</Link>{/* A1·A2: 「예시 고객」 장식 배지와 「이 브라우저에 자동 저장」 상시 배지를 없앴다.
             실제 저장 실패는 아래 경고로 알린다 — 저장 상태를 숨기지는 않는다. */}{storageError && <span>저장 확인 필요</span>}</div>}
           {storageError && <p className={portal.error} role="alert">{storageError}</p>}
+          {가격충돌 && (
+            <p className={portal.error} role="alert">
+              내 집 마련 목표 금액 {formatKRW(가격충돌.목표금액)}과 희망 주택 가격 {formatKRW(가격충돌.가구가격)}이 다릅니다.
+              어느 가격을 쓸지 알 수 없어, 재무 계산은 희망 주택 가격을 사용합니다. 고객 정보 수정에서 한쪽으로 맞춰 주세요.
+            </p>
+          )}
           <Stepper active={active} go={setActive} />
 
           <div className={s.title}>

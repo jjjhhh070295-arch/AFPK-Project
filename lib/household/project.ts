@@ -306,6 +306,8 @@ export function personaFromHousehold(h: HouseholdPlanInput): PersonaInput {
   const 보정 = h.엔진보정 ?? {};
   const 보정적용 = { ...base } as Record<string, unknown>;
   for (const [k, v] of Object.entries(보정)) {
+    // 희망매매가는 가구 모델 칸이 현재 값이다. 보정에 남은 예전 금액으로 되돌리지 않는다.
+    if (k === '희망매매가') continue;
     if (k in defaultInput) 보정적용[k] = v;
   }
 

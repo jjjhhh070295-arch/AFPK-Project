@@ -16,6 +16,7 @@ import { useClientStore } from './ClientStoreProvider';
 import { 새고객만들기, 입력만들기, type ClientRecord } from '@/lib/plan';
 import { validateInput } from '@/lib/client-fields';
 import { defaultGoals, validateGoalSelection, type FinancialGoal } from '@/lib/goals';
+import { 가구가격이바뀌면목표에, 매매가충돌, 목표금액이바뀌면가구에 } from '@/lib/housing-price';
 import { 빈가구 } from '@/lib/household/blank';
 import { 가구검증 } from '@/lib/household/validate';
 import type { HouseholdPlanInput } from '@/lib/household/types';
@@ -36,7 +37,19 @@ function Form({ client, store }: { client?: ClientRecord; store: ReturnType<type
 
   // 참고값 환산에 쓰는 연도·물가는 현재 입력 중인 값을 따른다.
   const 계획연도 = household.설계시작연도;
-  const 물가상승률 = 입력만들기(household, goals).물가상승률;
+  const 물가상승률 = 입력만들기(household, goals, client?.initialInput.희망매매가).물가상승률;
+  const 충돌 = 매매가충돌(household, goals, client?.initialInput.희망매매가);
+
+  function 목표바꿈(next: FinancialGoal[]) {
+    setHousehold(h => 목표금액이바뀌면가구에(goals, next, h));
+    setGoals(next);
+  }
+
+  function 가구바꿈(next: HouseholdPlanInput) {
+    const 가격바뀜 = next.housing.희망매매가 !== household.housing.희망매매가;
+    setHousehold(next);
+    if (가격바뀜) setGoals(gs => 가구가격이바뀌면목표에(gs, next.housing.희망매매가));
+  }
 
   // 긴 폼에서 현재 위치를 보여 준다 (로드맵 E6). 스크롤을 가로채지 않는다.
   useEffect(() => {
@@ -118,8 +131,17 @@ function Form({ client, store }: { client?: ClientRecord; store: ReturnType<type
       <form onSubmit={submit}>
         <HouseholdForm
           household={household}
-          onChange={setHousehold}
-          goalPicker={<GoalPicker goals={goals} onChange={setGoals} 계획연도={계획연도} 물가상승률={물가상승률} />}
+          onChange={가구바꿈}
+          goalPicker={
+            <GoalPicker
+              goals={goals}
+              onChange={목표바꿈}
+              계획연도={계획연도}
+              물가상승률={물가상승률}
+              저장된매매가={client?.input.희망매매가 ?? null}
+              충돌={충돌}
+            />
+          }
           profileFields={
             <>
               <label className={s.fieldLabel}>

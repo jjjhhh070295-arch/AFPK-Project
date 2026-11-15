@@ -147,8 +147,9 @@ export function PlanProvider({ children, client, onUpdate, readOnly = false }: {
         goals: client.goals,
         settings,
         allocation,
+        등록시희망매매가: client.initialInput?.희망매매가,
       }),
-    [client.id, client.household, client.goals, settings, allocation],
+    [client.id, client.household, client.goals, settings, allocation, client.initialInput],
   );
 
   // 아래 값들은 전부 같은 결과에서 꺼낸다 — 다시 계산하지 않는다.
@@ -202,7 +203,7 @@ export function PlanProvider({ children, client, onUpdate, readOnly = false }: {
       patchAllocation({ 포트폴리오: r.비중 });
       return r.경고;
     },
-    배분적용: () => patchAllocation({ 적용: 적용만들기(배분) }),
+    배분적용: () => patchAllocation({ 적용: 적용만들기(배분, new Date(), input.희망매매가) }),
     배분복원: () => patchAllocation(복원(allocation)),
     // 같은 결과에서 꺼낸다 (화면별 재계산 금지)
     equity: plan.housing.자기자금, housing: plan.housing.조달, cashflow: plan.cashflow.결과,

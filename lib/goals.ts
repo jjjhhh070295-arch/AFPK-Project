@@ -97,6 +97,8 @@ export type HousingLookupSnapshot = {
   보정기준월: string | null;
   개월수?: number;
   직거래포함?: boolean;
+  /** 선택한 거래의 계약일. 중간값·추정치 적용에는 없다. */
+  거래일?: string | null;
 };
 
 /** 자동차 구매 */
@@ -444,7 +446,14 @@ export function applyGoalsToInput(input: PersonaInput, goals: FinancialGoal[]): 
   }
 
   const housing = findGoal(goals, 'housing');
-  if (housing?.selected && housing.targetAmount !== null && Number.isFinite(housing.targetAmount)) {
+  // 매매 목표 금액만 주택 전체 가격이다. 전세·월세 금액은 희망 매매가를 바꾸지 않는다.
+  if (
+    housing?.selected
+    && housing.type === 'housing'
+    && (housing.details.거래유형 ?? '매매') === '매매'
+    && housing.targetAmount !== null
+    && Number.isFinite(housing.targetAmount)
+  ) {
     set('희망매매가', housing.targetAmount);
   }
 

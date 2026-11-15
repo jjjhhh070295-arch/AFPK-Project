@@ -307,7 +307,7 @@ export default function HousingLookup({ goal, onApply, onDetail }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [조건키, 조회요청]);
 
-  function 스냅샷만들기(응답: 응답, 기준: string, 금액: number): HousingLookupSnapshot {
+  function 스냅샷만들기(응답: 응답, 기준: string, 금액: number, 거래일: string | null = null): HousingLookupSnapshot {
     return {
       지역코드: 응답.결과.조건.지역코드,
       지역: 폼.지역표시 || 응답.지역,
@@ -326,6 +326,7 @@ export default function HousingLookup({ goal, onApply, onDetail }: Props) {
       보정기준월: 응답.보정.적용 ? 응답.보정.기준월 : null,
       개월수,
       직거래포함,
+      거래일,
     };
   }
 
@@ -546,7 +547,9 @@ export default function HousingLookup({ goal, onApply, onDetail }: Props) {
           응답={상태.응답}
           선택={선택}
           onSelect={set선택}
-          onApply={(금액, 기준) => onApply(금액, source(상태.응답, 기준), 스냅샷만들기(상태.응답, 기준, 금액))}
+          onApply={(금액, 기준, 거래일) => onApply(금액, source(상태.응답, 기준), 스냅샷만들기(상태.응답, 기준, 금액, 거래일))}
+          적용금액={goal.targetAmount}
+          적용거래일={goal.details.조회스냅샷?.거래일 ?? null}
           onPickApt={다음이름 => {
             반영(단지글바꾸기(폼, 다음이름));
             set조회요청(n => n + 1);
@@ -557,12 +560,14 @@ export default function HousingLookup({ goal, onApply, onDetail }: Props) {
   );
 }
 
-function Result({ 응답, 선택, onSelect, onApply, onPickApt }: {
+function Result({ 응답, 선택, onSelect, onApply, onPickApt, 적용금액, 적용거래일 }: {
   응답: 응답;
   선택: 실거래 | null;
   onSelect: (t: 실거래) => void;
-  onApply: (금액: number, 기준: string) => void;
+  onApply: (금액: number, 기준: string, 거래일: string | null) => void;
   onPickApt: (이름: string) => void;
+  적용금액: number | null;
+  적용거래일: string | null;
 }) {
   const { 결과, 단계, 정제, 등급, 보정 } = 응답;
   const 집계 = 단계.집계;
@@ -643,20 +648,26 @@ function Result({ 응답, 선택, onSelect, onApply, onPickApt }: {
 
       <div className={g.lookupActions}>
         <button type="button" className={g.apply}
-          onClick={() => onApply(단계.대표금액!, `${단계.단가환산 ? '환산 추정치' : '중간값'} · ${집계?.기간 ?? ''} · ${단계.거래.length}건`)}>
+          onClick={() => onApply(단계.대표금액!, `${단계.단가환산 ? '환산 추정치' : '중간값'} · ${집계?.기간 ?? ''} · ${단계.거래.length}건`, null)}>
           {단계.단가환산 ? '환산 추정치 적용' : '중간값 적용'} ({formatKRW(단계.대표금액)})
         </button>
         {보정.적용 && (
           <button type="button" className={g.apply}
-            onClick={() => onApply(보정.보정중간값, `시점 보정 추정치 · 기준 ${보정.기준월}`)}>
+            onClick={() => onApply(보정.보정중간값, `시점 보정 추정치 · 기준 ${보정.기준월}`, null)}>
             보정 추정치 적용 ({formatKRW(보정.보정중간값)})
           </button>
         )}
         <button type="button" className={g.apply} disabled={!선택}
-          onClick={() => 선택 && onApply(선택.거래금액, `선택 거래 ${선택.거래일} ${선택.단지} ${선택.층 ?? '—'}층`)}>
+          onClick={() => 선택 && onApply(선택.거래금액, `선택 거래 ${선택.거래일} ${선택.단지} ${선택.층 ?? '—'}층`, 선택.거래일)}>
           {선택 ? `선택한 거래 적용 (${formatKRW(선택.거래금액)})` : '거래를 선택하면 적용할 수 있어요'}
         </button>
       </div>
+      {선택 && (적용금액 !== 선택.거래금액 || 적용거래일 !== 선택.거래일) && (
+        <p className={g.sourceNote}>선택만 됐습니다. 「선택한 거래 적용」을 눌러야 설계 가격이 바뀝니다.</p>
+      )}
+      {선택 && 적용금액 === 선택.거래금액 && 적용거래일 === 선택.거래일 && (
+        <p className={g.sourceNote}>설계 가격에 적용됨 · {formatKRW(선택.거래금액)}</p>
+      )}
 
       <div className={g.lookupScroll}>
         <Rows 거래들={단계.거래.slice(0, 50)} 선택={선택} onSelect={onSelect} 보정={보정} />

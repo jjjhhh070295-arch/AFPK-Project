@@ -170,6 +170,7 @@ export async function POST(request: NextRequest) {
     goals: client.goals,
     settings: client.settings,
     allocation: client.allocation,
+    등록시희망매매가: client.initialInput?.희망매매가,
   });
   const 사실들 = 사실목록(plan);
   const 컨텍스트 = { ...컨텍스트만들기(client), ...사실컨텍스트(plan) };

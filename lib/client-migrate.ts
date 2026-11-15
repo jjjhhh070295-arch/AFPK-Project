@@ -38,6 +38,7 @@
  */
 
 import { ensureAllocation } from './allocation/allocation';
+import { 매매가복구 } from './housing-price';
 import { sampleClient, SCHEMA_VERSION, 입력만들기, type ClientRecord, type PlanSettings } from './plan';
 import { householdFromPersona } from './household/project';
 import type { HouseholdPlanInput } from './household/types';
@@ -269,7 +270,8 @@ export function normalizeClient(raw: unknown, legacyChecklist?: Record<string, b
    * 투영은 무손실이므로(`엔진보정`) 정상 레코드에서는 이 재파생이 값을 바꾸지 않는다.
    * `initialInput`(등록 시 스냅샷)은 역사 기록이라 다시 만들지 않는다.
    */
-  const 파생 = 입력만들기(household, goals);
+  const 정합 = 매매가복구(household, goals, initialInput.희망매매가);
+  const 파생 = 입력만들기(정합.household, 정합.goals, initialInput.희망매매가);
   const input = 같은입력인가(채운입력, 파생) ? 채운입력 : 파생;
 
   const isExample2 = base.isExample || base.id === EXAMPLE_CLIENT_ID;
@@ -278,9 +280,9 @@ export function normalizeClient(raw: unknown, legacyChecklist?: Record<string, b
     ...base,
     input,
     initialInput,
-    household,
+    household: 정합.household,
     checklist,
-    goals,
+    goals: 정합.goals,
     // 멱등이다 — 이미 있으면 그 값을 그대로 쓴다.
     allocation: ensureAllocation(base.allocation),
     schemaVersion: typeof base.schemaVersion === 'number' ? base.schemaVersion : SCHEMA_VERSION,

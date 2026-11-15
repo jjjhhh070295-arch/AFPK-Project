@@ -2,6 +2,7 @@ import { defaultInput, type PersonaInput } from './data/persona';
 import { householdFromPersona, personaFromHousehold } from './household/project';
 import type { HouseholdPlanInput } from './household/types';
 import { applyGoalsToInput, sampleGoals, type FinancialGoal } from './goals';
+import { 매매가복구 } from './housing-price';
 import { 기본배분설정, type 자산배분설정 } from './allocation/allocation';
 import { 신생아특례 } from './calc/improve';
 import { 은퇴비교, 은퇴시뮬레이션, 은퇴전적립, 적자연도, 노후결론만들기, 퇴직연금기본, type 생활수준, type 생활비방식, type 퇴직연금설정 } from './calc/retirement';
@@ -108,8 +109,29 @@ export function sampleClient(): ClientRecord {
  * 저장·마이그레이션·폼이 모두 이 함수를 쓴다 — `input` 은 **파생값**이고,
  * 사람이 고치는 값은 `household` 와 `goals` 다.
  */
-export function 입력만들기(household: HouseholdPlanInput, goals: FinancialGoal[]): PersonaInput {
-  return applyGoalsToInput(personaFromHousehold(household), goals);
+export function 입력만들기(
+  household: HouseholdPlanInput,
+  goals: FinancialGoal[],
+  /** 등록 당시 희망 매매가. 불일치 복구의 비교에만 쓰고, 현재 값을 이 금액으로 되돌리지 않는다. */
+  등록시희망매매가?: number | null,
+): PersonaInput {
+  const 정합 = 매매가복구(household, goals, 등록시희망매매가);
+  // 어느 가격이 의도인지 모르면 목표 금액으로 가구 가격을 덮지 않는다.
+  const 계산목표 = 정합.충돌
+    ? 정합.goals.map(g => (
+      g.type === 'housing' && g.selected && (g.details.거래유형 ?? '매매') === '매매'
+        ? { ...g, targetAmount: 정합.household.housing.희망매매가 }
+        : g
+    ))
+    : 정합.goals;
+  const 투영 = personaFromHousehold(정합.household);
+  const 적용 = applyGoalsToInput(투영, 계산목표);
+  // 자녀 목표를 끄면 숨은 기본 자녀를 빼지만, 가구에 등록된 자녀는 유지한다.
+  const 자녀목표 = 정합.goals.find(g => g.type === 'childcare');
+  if (정합.household.children.length > 0 && !자녀목표?.selected && 적용.자녀수 !== 투영.자녀수) {
+    return { ...적용, 자녀수: 투영.자녀수 };
+  }
+  return 적용;
 }
 
 /** 가구 모델·목표에서 엔진 입력을 다시 만들어 레코드에 반영한다. */
