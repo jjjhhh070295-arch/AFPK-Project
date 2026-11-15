@@ -1,6 +1,5 @@
 "use client";
 import { 동일조건평균연봉 } from "../../lib/data/tables";
-import { 생활비합계 } from "../../lib/data/tables";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
@@ -13,16 +12,22 @@ import { scenarioColors } from "./previewData";
 
 /** 3단계 — 재무상태 분석과 평가 */
 export default function Dashboard({ go }: { go: (n: number) => void }) {
-  const { input, equity, housing, cashflow, 배분, plan, selected } = usePlan();
+  const { input, equity, housing, cashflow, 배분, plan, selected, client } = usePlan();
+  const 솔로 = input.가구인원 < 2;
+  const 세전 = input.남편소득모드 === "직접입력" ? input.남편직접세전연액 : input.남편세전연봉;
+  const 결혼자금 = input.결혼비용 > 0 || input.축의금 > 0 || input.양가증여 > 0;
+  const 자기자금 = equity.항목.filter(r => 결혼자금 || r.금액 !== 0).map(r =>
+    솔로 ? { ...r, 항목: r.항목.replaceAll("남편", "본인") } : r,
+  );
 
-  const 최대금액 = Math.max(...equity.항목.map((r) => Math.abs(r.금액)));
+  const 최대금액 = Math.max(...자기자금.map((r) => Math.abs(r.금액)), 1);
   const 주거비최대 = Math.max(...Object.values(housing).map((h) => h.월주거비합계));
   const 평균연봉 = 동일조건평균연봉["100-299인"];
   const 현실성점검 = [
     { 항목: `희망 주택 ${formatKRW(input.희망매매가)}`, 판단: housing.매수.미해결부족분 > 0 ? "자금 보완 필요" : "조달 조건 점검", 근거: `현재 조달 기준 미해결 부족분 ${formatKRW(housing.매수.미해결부족분)}` },
-    { 항목: `남편 연봉 ${formatKRW(input.남편세전연봉)}`, 판단: "입력값 확인", 근거: "급여명세서와 대조 · 비교 통계는 30~34세 기준으로 연령이 다르면 직접 비교에 유의" },
-    { 항목: `결혼 비용 ${formatKRW(input.결혼비용)}`, 판단: "예산 확인", 근거: "예식·혼수·여행 등 실제 견적과 대조" },
-    { 항목: `증여 ${formatKRW(input.양가증여)} · 축의금 ${formatKRW(input.축의금)}`, 판단: "수령 조건 확인", 근거: "수령자별 과거 증여 내역과 혼인신고 시점 확인 필요" },
+    { 항목: `${솔로 ? "본인" : "남편"} 연봉 ${formatKRW(세전)}`, 판단: "입력값 확인", 근거: input.남편소득모드 === "직접입력" ? "고객이 입력한 가정값 · 직업별 수당표를 적용하지 않음" : "급여명세서와 대조 · 비교 통계는 30~34세 기준으로 연령이 다르면 직접 비교에 유의" },
+    ...(input.결혼비용 > 0 ? [{ 항목: `결혼 비용 ${formatKRW(input.결혼비용)}`, 판단: "예산 확인", 근거: "예식·혼수·여행 등 실제 견적과 대조" }] : []),
+    ...(input.양가증여 > 0 || input.축의금 > 0 ? [{ 항목: `증여 ${formatKRW(input.양가증여)} · 축의금 ${formatKRW(input.축의금)}`, 판단: "수령 조건 확인", 근거: "수령자별 과거 증여 내역과 혼인신고 시점 확인 필요" }] : []),
   ];
 
   const 지표: { 라벨: string; 값: string; 단위: string; 설명: string; tip?: React.ReactNode }[] = [
@@ -36,20 +41,22 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
       라벨: "주거 투입 가능 자기자금",
       값: formatKRW(equity.합계, { 단위생략: true }),
       단위: " 원",
-      설명: `결혼 비용과 비상자금을 뺀 금액`,
+      설명: 결혼자금 ? "결혼 비용과 비상자금을 뺀 금액" : "비상자금 유보를 뺀 금액",
       tip: (
         <InfoTip
           label="아래 워터폴의 합계입니다."
-          formula="예금 + 투자 + 결혼 전 저축 − 결혼비용 + 축의금 − 비상자금 + 양가증여"
-          cell="주거·조달!B13"
+          formula={결혼자금
+            ? "예금 + 투자 + 결혼 전 저축 − 결혼비용 + 축의금 − 비상자금 + 양가증여"
+            : "예금 + 투자자산 − 비상자금 유보"}
+          cell={결혼자금 ? "주거·조달!B13" : undefined}
         />
       ),
     },
     {
-      라벨: "결혼 후 월 생활비",
-      값: formatMan(생활비합계, 0).replace("만 원", ""),
+      라벨: client.household.marriage ? "결혼 후 월 생활비" : "월 생활비",
+      값: formatMan(input.월생활비, 0).replace("만 원", ""),
       단위: "만 원",
-      설명: `${input.시작연도}년 · 주거비·자녀비 제외`,
+      설명: `${input.시작연도}년 · 주거비·부채 상환 제외`,
     },
     {
       라벨: "희망 주택 가격",
@@ -69,8 +76,11 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
             {housing.매수.미해결부족분 > 0 ? `${formatEok(input.희망매매가)} 매수는 자기자금 약 ${formatEok(housing.매수.미해결부족분)}이 부족합니다` : "현재 입력값에서는 매수 조달 부족분이 없습니다"}
           </h3>
           <p>
-            취득세를 포함한 총필요액 {formatKRW(housing.매수.필요액)} 가운데 규정상 받을 수 있는 주담대는{" "}
-            {formatKRW(housing.매수.주대출실행액)}이고, 자기자금 {formatKRW(equity.합계)}을 넣어도{" "}
+            취득세를 포함한 총필요액 {formatKRW(housing.매수.필요액)} 가운데{" "}
+            {솔로 ? "규정 기반 조달 시나리오로 가정한 주담대 한도는" : "규정상 받을 수 있는 주담대는"}{" "}
+            {formatKRW(housing.매수.주대출실행액)}
+            {솔로 ? "입니다. 대출 승인 가능 여부가 아닙니다. " : "이고, "}
+            자기자금 {formatKRW(equity.합계)}을 넣어도{" "}
             {formatKRW(housing.매수.미해결부족분)}이 부족합니다. <b>주거안별 부담과 10년 현금흐름을 함께 비교해 주세요.</b>{" "}
             현재 주거안({selected}) 유지와 전체 재무목표는 따로 봅니다. {배분.달성설명}
             {plan.feasibility.선택판정.C?.적자연도.length ? ` 적자 연도 ${plan.feasibility.선택판정.C.적자연도.join("·")}.` : ""}
@@ -98,11 +108,11 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
 
       {/* 자기자금 워터폴 */}
       <section className={s.panel}>
-        <Heading tag="EQUITY WATERFALL" title="결혼 시점 자기자금은 어떻게 만들어지나">
+        <Heading tag="EQUITY WATERFALL" title={솔로 ? "주거 투입 가능 자기자금" : "결혼 시점 자기자금은 어떻게 만들어지나"}>
           <span className={s.muted}>주거·조달 시트 B4:B13</span>
         </Heading>
         <div className={u.waterfall}>
-          {equity.항목.map((r) => {
+          {자기자금.map((r) => {
             const 음수 = r.금액 < 0;
             return (
               <div className={u.wfRow} key={r.항목}>
@@ -136,7 +146,7 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
       <div className={s.grid}>
         {/* 소득 위치 */}
         <section className={s.panel}>
-          <Heading tag="INCOME POSITION" title="남편 연봉은 또래 어디쯤일까" />
+          <Heading tag="INCOME POSITION" title={솔로 ? "연봉은 비교 집단 어디쯤일까" : "남편 연봉은 또래 어디쯤일까"} />
           <div className={s.chartCaption}>
             <span>대졸 · 남 · 30~34세 기준</span>
             <span>KOSIS 2025</span>
@@ -144,7 +154,7 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
           <div className={s.bars}>
             {(
               [
-                ["이 고객", input.남편세전연봉, "#3269ed"],
+                ["이 고객", 세전, "#3269ed"],
                 ["30~99인 평균", 동일조건평균연봉["30-99인"], "#b9c7de"],
                 ["100~299인 평균", 평균연봉, "#8197bb"],
                 ["500인 이상 평균", 동일조건평균연봉["500인이상"], "#c6a179"],
@@ -165,14 +175,20 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
             ))}
           </div>
           <p className={s.note}>
-            30~34세 100~299인 평균 {formatKRW(평균연봉)}의 <b>{formatPct(input.남편세전연봉 / 평균연봉)}</b>{" "}
-            수준입니다. 회사 규모가 다르면 임금 곡선을 바꿔야 해 확인이 필요합니다.
+            {input.남편소득모드 === "직접입력" ? (
+              <>입력한 세전 {formatKRW(세전)}은 고객 가정값입니다. 연령대 임금 곡선과 같은 비교로 쓰지 않습니다.</>
+            ) : (
+              <>
+                30~34세 100~299인 평균 {formatKRW(평균연봉)}의 <b>{formatPct(input.남편세전연봉 / 평균연봉)}</b>{" "}
+                수준입니다. 회사 규모가 다르면 임금 곡선을 바꿔야 해 확인이 필요합니다.
+              </>
+            )}
           </p>
         </section>
 
         {/* 주거안 월 부담 */}
         <section className={s.panel}>
-          <Heading tag="HOUSING BURDEN" title="주거안별 결혼 첫해 월 부담">
+          <Heading tag="HOUSING BURDEN" title={client.household.marriage ? "주거안별 결혼 첫해 월 부담" : "주거안별 첫해 월 부담"}>
             <button onClick={() => go(3)} className={s.link}>
               전체 비교 <Icon kind={8} size={16} />
             </button>

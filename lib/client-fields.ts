@@ -42,7 +42,9 @@ export function limits(key: InputKey): { min: number; max: number; step: number 
   if (key === '아내임용연도') return { min:1980,max:2026,step:1 };
   if (key === '출생월') return { min:1,max:12,step:1 };
   if (key === '자녀수') return { min:0,max:최대자녀수,step:1 };
-  if (key === '시작연도') return { min:2027,max:2036,step:1 };
+  // 정책 기준 연도(2026)도 설계 첫해가 된다. 직접 입력 소득은 2026년부터 물가를
+  // 얹으므로, 하한을 2027로 두면 그 해의 고객 레코드가 저장 검증에서 버려진다.
+  if (key === '시작연도') return { min:2026,max:2036,step:1 };
   // 이미 태어난 자녀의 출생 연도는 과거다. 범위를 과거까지 넓힌다.
   if (key === '첫째출생연도' || key === '둘째출생연도') return { min:1900,max:2100,step:1 };
   if (key === '결혼까지개월') return { min:0,max:120,step:1 };

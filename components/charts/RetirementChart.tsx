@@ -21,9 +21,12 @@ const 색 = ["#8a7054", "#3269ed", "#4a7d79", "#647591"];
 /** 은퇴 후 자산 잔액 추이 (남편 60세 → 90세), 수익률별 */
 export default function RetirementChart({
   결과,
+  기준이름 = "남편",
 }: {
   결과: 은퇴시뮬레이션결과[];
   물가상승률?: number;
+  /** 축 라벨. 1인 가구는 본인, 예비부부는 남편. */
+  기준이름?: string;
 }) {
   const 기준 = 결과[0];
   if (!기준) return null;
@@ -43,7 +46,7 @@ export default function RetirementChart({
   return (
     <>
       <div className={u.chartLegend}>
-        <span>남편 나이별 자산 잔액 — 금액은 2026년 실질 가치, 수익률은 명목</span>
+        <span>{기준이름} 나이별 자산 잔액 — 금액은 2026년 실질 가치, 수익률은 명목</span>
         <span style={{ marginLeft: "auto" }}>단위: 억 원</span>
       </div>
       <div className={u.chartBox}>
@@ -75,7 +78,7 @@ export default function RetirementChart({
             <ReferenceLine y={0} stroke="#c04949" strokeDasharray="4 3" strokeWidth={1.4} />
             <Tooltip
               formatter={(v: number, name) => [formatKRW(v), `명목 수익률 ${name}`]}
-              labelFormatter={(l) => `남편 ${l}세`}
+              labelFormatter={(l) => `${기준이름} ${l}세`}
               contentStyle={{ fontSize: 12, borderRadius: 9, border: "1px solid #e3e9f2" }}
             />
             <Legend wrapperStyle={{ fontSize: 12, paddingTop: 10 }} />

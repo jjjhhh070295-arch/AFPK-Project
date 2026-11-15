@@ -83,6 +83,11 @@ export default function Compare() {
   const 은퇴직전 = 은퇴직전생활비(input);
   // 1인 가구에 부부 참고값을 쓰지 않는다 (E3 완료 조건).
   const 가구기준 = input.가구인원 >= 2 ? ("부부" as const) : ("1인" as const);
+  const 솔로 = input.가구인원 < 2;
+  const 교원배우자 = input.아내소득모드 === "교원상세";
+  const 국민미확인 = client.household.members.some(m =>
+    m.pensions.some(p => p.kind === "국민연금" && p.확인방법 === "미확인" && p.월수령액 === null),
+  );
   // 전세보증금·월세가 직접 입력인지 추정인지 — 배지와 설명에 쓴다 (지시서 8절).
   const 임대출처 = 임대조건출처(client.household);
 
@@ -110,7 +115,7 @@ export default function Compare() {
               <Icon kind={3} size={32} />
               <h2>{h.key}</h2>
               <p className={s.muted}>
-                결혼 첫해 월 주거비·상환
+                {솔로 ? "첫해" : "결혼 첫해"} 월 주거비·상환
                 {h.key !== "매수" && (
                   <>
                     {" "}
@@ -299,7 +304,7 @@ export default function Compare() {
         </Heading>
         <CashflowChart cf={cashflow} />
         <p className={s.note}>
-          0선 아래로 내려가는 해는 그해 저축을 깨야 한다는 뜻입니다. 선택한 {selected}안은 <b>{cashflow.시나리오[selected].최저연도}년</b>이 최저점입니다. 출산·육아휴직과 주거비를 함께 확인해 주세요.
+          0선 아래로 내려가는 해는 그해 저축을 깨야 한다는 뜻입니다. 선택한 {selected}안은 <b>{cashflow.시나리오[selected].최저연도}년</b>이 최저점입니다. {input.자녀수 > 0 ? "출산·육아휴직과 주거비를 함께 확인해 주세요." : "주거비와 생활비를 함께 확인해 주세요."}
         </p>
       </section>
 
@@ -486,13 +491,15 @@ export default function Compare() {
         <div className={s.grid} style={{ gap: "0 32px" }}>
           {(
             [
-              ["국민연금 (남편)", 국민연금추정액, 연금override.국민, (v: number | null) => set연금override({ 국민: v })],
-              [
-                "공무원연금 (아내)",
-                보수적연금 ? 공무원연금보수적 : 공무원연금추정액,
-                연금override.공무원,
-                (v: number | null) => set연금override({ 공무원: v }),
-              ],
+              [솔로 ? "국민연금 (본인)" : "국민연금 (남편)", 국민연금추정액, 연금override.국민, (v: number | null) => set연금override({ 국민: v })],
+              ...(교원배우자
+                ? [[
+                    "공무원연금 (아내)",
+                    보수적연금 ? 공무원연금보수적 : 공무원연금추정액,
+                    연금override.공무원,
+                    (v: number | null) => set연금override({ 공무원: v }),
+                  ] as const]
+                : []),
             ] as const
           ).map(([라벨, est, ov, set]) => (
             <div key={라벨}>
@@ -513,6 +520,9 @@ export default function Compare() {
                   <small style={{ fontWeight: 500, color: "#6d7582" }}> (명목 {formatMan(est.월액명목)})</small>
                 </b>
               </div>
+              {국민미확인 && String(라벨).startsWith("국민") && (
+                <p className={s.note}>예상 수령액은 입력 전입니다. 위 월액은 산식 가정이라 확정 수령액이 아닙니다. 노후 판정은 조건부입니다.</p>
+              )}
 
               {라벨.startsWith("공무원") && (
                 <div className={u.scrollTable} style={{ marginTop: 6 }}>
@@ -609,7 +619,7 @@ export default function Compare() {
 
         <div className={s.grid} style={{ gap: "0 32px" }}>
           <div>
-            <Heading tag="DB / DC" title="남편 퇴직연금">
+            <Heading tag="DB / DC" title={솔로 ? "본인 퇴직연금" : "남편 퇴직연금"}>
               <StatusBadge status="확인필요" />
             </Heading>
             <div className={u.chartToggle} style={{ marginBottom: 10 }}>
@@ -709,11 +719,12 @@ export default function Compare() {
               </div>
             </details>
             <p className={s.note}>
-              <b>확인필요 (C03)</b> — 남편 퇴직연금 유형(DB/DC)과 현재 적립금을 확인하지 못했습니다.{" "}
-              {퇴직연금기본.비고}
+              <b>확인필요 (C03)</b> — {솔로 ? "본인" : "남편"} 퇴직연금 유형(DB/DC)과 현재 적립금을 확인하지 못했습니다.{" "}
+              {솔로 ? "기본값은 DC 로 두었습니다." : 퇴직연금기본.비고}
             </p>
           </div>
 
+          {교원배우자 && (
           <div>
             <Heading tag="LUMP SUM" title="아내 공무원 퇴직수당">
               <StatusBadge status="확인필요" />
@@ -775,10 +786,11 @@ export default function Compare() {
               자산이 아니라 {아내퇴직수당.연도}년 유입으로 넣었습니다.
             </p>
           </div>
+          )}
         </div>
 
         {/* 은퇴 후 시뮬레이션 */}
-        <Heading tag="DRAWDOWN" title="은퇴 후 자산 추이 — 남편 60세 → 90세">
+        <Heading tag="DRAWDOWN" title={솔로 ? `은퇴 후 자산 추이 — ${input.남편은퇴나이}세 → ${input.시뮬레이션종료나이}세` : "은퇴 후 자산 추이 — 남편 60세 → 90세"}>
           <span className={s.muted}>
             금액은 2026년 실질 가치, 수익률은 명목
             <InfoTip label={수익률라벨} formula="실질 수익률 = (1 + 명목) ÷ (1 + 물가) − 1" />
@@ -810,7 +822,7 @@ export default function Compare() {
           />
         </div>
 
-        <RetirementChart 결과={노후} 물가상승률={input.물가상승률} />
+        <RetirementChart 결과={노후} 물가상승률={input.물가상승률} 기준이름={솔로 ? "본인" : "남편"} />
 
         <div className={u.scrollTable}>
           <table>
@@ -866,11 +878,15 @@ export default function Compare() {
 
         <p className={s.note} style={{ marginTop: 10 }}>
           은퇴 시점 자산 {formatEok(선택노후.은퇴시점자산실질)}은{" "}
-          {퇴직급여반영 ? (
+              {퇴직급여반영 ? (
             <>
-              저축 {formatEok(실질화(적립.저축자산, 선택노후.연도별[0]?.연도 ?? 2054, input.물가상승률))} + 남편
-              퇴직연금 {formatEok(남편퇴직급여.금액실질)}입니다. 아내 퇴직수당{" "}
-              {formatEok(아내퇴직수당.금액실질)}은 {아내퇴직수당.연도}년에 따로 들어옵니다
+              저축 {formatEok(실질화(적립.저축자산, 선택노후.연도별[0]?.연도 ?? 2054, input.물가상승률))} + {솔로 ? "본인" : "남편"}
+              퇴직연금 {formatEok(남편퇴직급여.금액실질)}입니다.
+              {교원배우자 && (
+                <>
+                  {" "}아내 퇴직수당 {formatEok(아내퇴직수당.금액실질)}은 {아내퇴직수당.연도}년에 따로 들어옵니다
+                </>
+              )}
             </>
           ) : (
             <>저축만 쌓은 금액입니다 — 「퇴직급여 반영」을 켜면 2층이 더해집니다</>
@@ -886,8 +902,9 @@ export default function Compare() {
         {결론.적립계획.필요연액실질 <= 0 ? (
           <p className={s.note} style={{ borderTop: 0, paddingTop: 0 }}>
             이 설정에서는 <b>추가 적립이 없어도 90세까지 자산이 남습니다</b> — 연금저축·IRP 는 의무가 아니라
-            세액공제 수단입니다. 부부가 각자 한도를 쓰면 연 <b>1,800만 원</b>(1인당 연금저축 600만 · IRP 포함
-            합산 900만)까지 공제받습니다.
+            세액공제 수단입니다. {솔로
+              ? <>1인 한도는 연금저축 {formatKRW(연금세액공제한도.연금저축_1인)}, IRP 포함 {formatKRW(연금세액공제한도.합산_1인)}입니다.</>
+              : <>부부가 각자 한도를 쓰면 연 <b>1,800만 원</b>(1인당 연금저축 600만 · IRP 포함 합산 900만)까지 공제받습니다.</>}
             <InfoTip
               label={연금세액공제한도.설명}
               formula="1인당 연금저축 600만 · IRP 포함 합산 900만 → 부부 1,800만"
@@ -912,11 +929,9 @@ export default function Compare() {
               </tr>
             </thead>
             <tbody>
-              {(
-                [
-                  ["남편", 결론.적립계획.남편],
-                  ["아내", 결론.적립계획.아내],
-                ] as const
+              {(솔로
+                ? [["본인", 결론.적립계획.남편] as const]
+                : [["남편", 결론.적립계획.남편] as const, ["아내", 결론.적립계획.아내] as const]
               ).map(([이름, b]) => (
                 <tr key={이름}>
                   <td>{이름}</td>
@@ -928,18 +943,17 @@ export default function Compare() {
                 </tr>
               ))}
               <tr style={{ fontWeight: 700, background: "#f7f9fd" }}>
-                <td>부부 합계</td>
-                <td>{formatKRW(결론.적립계획.남편.연금저축 + 결론.적립계획.아내.연금저축)}</td>
-                <td>{formatKRW(결론.적립계획.남편.IRP + 결론.적립계획.아내.IRP)}</td>
-                <td>{formatKRW(결론.적립계획.남편.합계 + 결론.적립계획.아내.합계)}</td>
+                <td>{솔로 ? "합계" : "부부 합계"}</td>
+                <td>{formatKRW(결론.적립계획.남편.연금저축 + (솔로 ? 0 : 결론.적립계획.아내.연금저축))}</td>
+                <td>{formatKRW(결론.적립계획.남편.IRP + (솔로 ? 0 : 결론.적립계획.아내.IRP))}</td>
+                <td>{formatKRW(결론.적립계획.남편.합계 + (솔로 ? 0 : 결론.적립계획.아내.합계))}</td>
               </tr>
             </tbody>
           </table>
         </div>
 
         <p className={s.note}>
-          필요 적립액은 <b>연 {formatKRW(결론.적립계획.필요연액실질)}</b>(2026년 실질)이고, 부부가 반씩 나눠
-          각자의 한도 안에서 채웁니다.
+          필요 적립액은 <b>연 {formatKRW(결론.적립계획.필요연액실질)}</b>(2026년 실질)이고, {솔로 ? "1인 한도 안에서 채웁니다." : "부부가 반씩 나눠 각자의 한도 안에서 채웁니다."}
           <InfoTip
             label={연금세액공제한도.설명}
             formula="1인당 연금저축 600만 · IRP 포함 합산 900만 → 부부 1,800만"
@@ -948,7 +962,7 @@ export default function Compare() {
             <>
               {" "}
               <b className={u.neg}>
-                부부 합산 한도(1,800만 원)를 {formatKRW(결론.적립계획.한도초과액)} 넘습니다
+                {솔로 ? "1인" : "부부 합산"} 한도({솔로 ? "900만 원" : "1,800만 원"})를 {formatKRW(결론.적립계획.한도초과액)} 넘습니다
               </b>{" "}
               — 초과분은 일반 투자계좌로 나눠야 합니다.
             </>
@@ -974,14 +988,14 @@ export default function Compare() {
               <thead>
                 <tr>
                   <th>연도</th>
-                  <th>나이(남/여)</th>
+                  <th>{솔로 ? "나이" : "나이(남/여)"}</th>
                   <th>생활비</th>
                   <th>주거비</th>
                   <th>국민연금</th>
-                  <th>공무원연금</th>
+                  {교원배우자 && <th>공무원연금</th>}
                   <th>세금·건보</th>
-                  <th>아내 근로</th>
-                  <th>퇴직수당</th>
+                  {!솔로 && <th>아내 근로</th>}
+                  {교원배우자 && <th>퇴직수당</th>}
                   <th>인출액</th>
                   <th>기말 잔액 (실질)</th>
                 </tr>
@@ -990,16 +1004,14 @@ export default function Compare() {
                 {선택노후.연도별.map((r) => (
                   <tr key={r.연도}>
                     <td>{r.연도}</td>
-                    <td>
-                      {r.남편나이} / {r.아내나이}
-                    </td>
+                    <td>{솔로 ? r.남편나이 : `${r.남편나이} / ${r.아내나이}`}</td>
                     <td>{formatKRW(r.필요생활비)}</td>
                     <td>{formatKRW(r.주거비)}</td>
                     <td>{formatKRW(r.국민연금)}</td>
-                    <td>{formatKRW(r.공무원연금)}</td>
+                    {교원배우자 && <td>{formatKRW(r.공무원연금)}</td>}
                     <td className={u.neg}>{formatKRW(r.연금공제)}</td>
-                    <td>{formatKRW(r.아내근로소득)}</td>
-                    <td className={r.퇴직유입 > 0 ? u.pos : undefined}>{formatKRW(r.퇴직유입)}</td>
+                    {!솔로 && <td>{formatKRW(r.아내근로소득)}</td>}
+                    {교원배우자 && <td className={r.퇴직유입 > 0 ? u.pos : undefined}>{formatKRW(r.퇴직유입)}</td>}
                     <td className={r.인출액 > 0 ? u.neg : u.pos}>{formatKRW(r.인출액)}</td>
                     <td className={r.기말잔액실질 < 0 ? u.neg : u.pos}>{formatKRW(r.기말잔액실질)}</td>
                   </tr>
@@ -1012,8 +1024,9 @@ export default function Compare() {
         <p className={s.note} style={{ marginTop: 14 }}>
           은퇴 후에도 <b>{selected} 주거비가 계속 나갑니다</b> — 2년마다 보증금·월세 {formatPct(input.갱신인상률, 0)}{" "}
           인상, 전세대출은 이자만. 은퇴 첫해({선택노후.연도별[0]?.연도}년) 주거비{" "}
-          {formatKRW(선택노후.연도별[0]?.주거비 ?? 0)}(명목)입니다. 은퇴는 남편 {노후기준.남편은퇴나이}세(가정)·아내{" "}
-          {노후기준.아내은퇴나이}세(교원 정년), 연금 개시는 둘 다 {노후기준.연금개시나이}세입니다.
+          {formatKRW(선택노후.연도별[0]?.주거비 ?? 0)}(명목)입니다. {솔로
+            ? `은퇴는 ${input.남편은퇴나이}세(입력값)입니다. 국민연금 예상 수령액이 비어 있으면 판정은 조건부입니다.`
+            : `은퇴는 남편 ${노후기준.남편은퇴나이}세(가정)·아내 ${노후기준.아내은퇴나이}세(교원 정년), 연금 개시는 둘 다 ${노후기준.연금개시나이}세입니다.`}
         </p>
 
         <details className={u.details}>
@@ -1030,7 +1043,7 @@ export default function Compare() {
             <b>단순화한 가정</b>
           </p>
           <ul className={u.footnotes}>
-            {노후단순화가정.map((l, i) => (
+            {노후단순화가정.filter(l => !솔로 || !/아내|부부|자녀/.test(l)).map((l, i) => (
               <li key={i}>
                 <b>·</b>
                 <span>{l}</span>
@@ -1069,7 +1082,7 @@ export default function Compare() {
                 <tr>
                   <th>조달 수단 / 규제</th>
                   <th>핵심 내용</th>
-                  <th>이 부부 적용</th>
+                  <th>{솔로 ? "이 가구 적용" : "이 부부 적용"}</th>
                   <th>근거</th>
                 </tr>
               </thead>
@@ -1119,7 +1132,7 @@ export default function Compare() {
         <div className={s.three}>
           {(
             [
-              ["01", "가족의 변화", `${input.첫째출생연도}년·${input.둘째출생연도}년 출산과 육아휴직 가정`],
+              ["01", "가족의 변화", input.자녀수 > 0 ? `${input.첫째출생연도}년·${input.둘째출생연도}년 출산과 육아휴직 가정` : input.가구인원 < 2 ? "등록된 가구 구성 변화는 없습니다" : "선택한 자녀 계획이 없습니다"],
               ["02", "주거비의 변화", `임대차 갱신 시 보증금·월세 ${formatPct(input.갱신인상률, 0)} 증액`],
               ["03", "남는 자금의 변화", "연도별 소득·지출과 누적 여유자금"],
             ] as [string, string, string][]

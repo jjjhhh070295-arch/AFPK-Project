@@ -28,7 +28,7 @@ function AssumeBadge() {
 // ---------------------------------------------------------------------------
 
 function GoalTab() {
-  const { 배분, allocation, 배분금액변경, 배분잠금토글, set배분, readOnly } = usePlan();
+  const { 배분, allocation, 배분금액변경, 배분잠금토글, set배분, readOnly, input } = usePlan();
   const [경고, set경고] = useState<string[]>([]);
   const 가능 = 배분.예산.배분가능액;
 
@@ -189,8 +189,8 @@ function GoalTab() {
               set배분({ 나이기준: e.target.value as typeof allocation.나이기준 })
             }
           >
-            <option value="남편">남편 나이</option>
-            <option value="아내">아내 나이</option>
+            <option value="남편">{input.가구인원 < 2 ? "본인 나이" : "남편 나이"}</option>
+            {input.가구인원 >= 2 && <option value="아내">아내 나이</option>}
             <option value="직접">직접 입력</option>
           </select>
         </label>
