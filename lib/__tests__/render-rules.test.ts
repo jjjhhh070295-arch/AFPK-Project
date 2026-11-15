@@ -10,6 +10,9 @@
  * 6. 월 양육비 우선순위: 자녀별 입력 > 재무목표 직접 설정 > 연령별 표.
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { steps } from '../../components/screens/previewData';
@@ -186,7 +189,7 @@ describe('FAQ 출처는 실제로 쓴 값의 출처만', () => {
   const 답들 = faq답들(plan);
 
   it('현금흐름·순자산·배분 질문에는 외부 출처를 달지 않는다', () => {
-    for (const id of ['F1', 'F2', 'F3', 'F6'] as const) {
+    for (const id of ['F1', 'F2', 'F3'] as const) {
       const a = 답들.find(x => x.id === id)!;
       expect(a.출처, id).toEqual([]);
       // 대신 계산 근거를 적는다
@@ -231,7 +234,7 @@ describe('FAQ 출처는 실제로 쓴 값의 출처만', () => {
     expect(f4.계산근거).toEqual([]);
   });
 
-  it('제외 질문은 6개 목록에 들어오지 않는다', () => {
+  it('제외 질문은 추천 목록에 들어오지 않는다', () => {
     const 질문들 = faqList.map(f => f.질문);
     for (const q of 제외질문) expect(질문들).not.toContain(q.질문);
   });
@@ -363,5 +366,65 @@ describe('월 양육비 우선순위 — 자녀별 > 재무목표 > 연령별 �
   it('김OO 기본값은 영향을 받지 않는다', () => {
     expect(입력만들기(고객.household, 고객.goals).자녀월양육비).toBeNull();
     expect(연양육비(입력만들기(고객.household, 고객.goals), 2031)).toBe(기준);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 7. 상담 화면(1단계) 「계산 결과로 답할 수 있는 질문」 영역
+//    — 질문 5개만, 답할 수 없는 질문 목록은 화면에서 뺐다
+// ---------------------------------------------------------------------------
+
+describe('상담 화면 질문 영역', () => {
+  const Chat = readFileSync(resolve(__dirname, '../../components/screens/Chat.tsx'), 'utf8');
+  const uiCss = readFileSync(resolve(__dirname, '../../components/ui/ui.module.css'), 'utf8');
+
+  it('질문 버튼이 5개이고 요청받은 다섯 질문이다', () => {
+    const 답들 = faq답들(plan);
+    expect(답들).toHaveLength(5);
+    expect(답들.map(a => a.질문)).toEqual([
+      '이번 달 얼마를 저축할 수 있나요?',
+      '우리 집 순자산은 얼마인가요?',
+      '목표까지 매달 얼마가 필요하나요?',
+      '은퇴 후 소득 공백이 있나요?',
+      '현재 주거안과 다른 안은 얼마나 차이나나요?',
+    ]);
+  });
+
+  it('답할 수 없는 질문 목록(취소선)을 화면에 그리지 않는다', () => {
+    expect(Chat).not.toContain('제외질문');
+    expect(Chat).not.toContain('숨긴faq');
+    expect(Chat).not.toContain('hiddenQuestions');
+    // 스타일도 남기지 않는다
+    expect(uiCss).not.toContain('hiddenQuestions');
+    // 제외 질문 문구가 화면 어디에도 없다
+    for (const q of 제외질문) expect(Chat).not.toContain(q.질문);
+  });
+
+  it('배지 문항 수는 목록 길이에서 계산한다 — 하드코딩하지 않는다', () => {
+    expect(Chat).toContain('{질문들.length}문항');
+    expect(Chat).not.toMatch(/·\s*\d+문항/);
+  });
+
+  it('질문 버튼 줄은 한 줄로 두고 줄바꿈만 허용한다', () => {
+    // s.chips = display:flex; flex-wrap:wrap
+    const 버튼줄 = Chat.split('\n').find(l => l.includes('className={s.chips}'));
+    expect(버튼줄).toBeDefined();
+    const chips = readFileSync(resolve(__dirname, '../../components/preview/preview.module.css'), 'utf8');
+    expect(chips).toContain('.chips{display:flex;flex-wrap:wrap');
+  });
+
+  it('자유 질문 입력칸은 버튼 줄 안이 아니라 답변 아래에 둔다', () => {
+    const 줄들 = Chat.split('\n');
+    const 버튼줄 = 줄들.findIndex(l => l.includes('className={s.chips}'));
+    const 답변줄 = 줄들.findIndex(l => l.includes('{답 && ('));
+    const 자유질문 = 줄들.findIndex(l => l.includes('<AdvisorAsk />'));
+    expect(버튼줄).toBeGreaterThan(-1);
+    expect(답변줄).toBeGreaterThan(버튼줄);
+    expect(자유질문).toBeGreaterThan(답변줄);
+  });
+
+  it('배분 실행 가능 여부는 자산배분 화면이 계속 쓴다', () => {
+    const Allocation = readFileSync(resolve(__dirname, '../../components/screens/Allocation.tsx'), 'utf8');
+    expect(Allocation).toContain('배분가능액');
   });
 });

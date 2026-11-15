@@ -28,10 +28,15 @@ const plan = calculateHouseholdPlan({
   오늘: new Date('2026-11-10T00:00:00Z'),
 });
 
-describe('FAQ — 11쪽 6개 질문만', () => {
-  it('목록이 6개다', () => {
-    expect(faqList).toHaveLength(6);
-    expect(faqList.map(f => f.id)).toEqual(['F1', 'F2', 'F3', 'F4', 'F5', 'F6']);
+describe('FAQ — 상담 화면에 띄우는 5개 질문만', () => {
+  it('목록이 5개다', () => {
+    expect(faqList).toHaveLength(5);
+    expect(faqList.map(f => f.id)).toEqual(['F1', 'F2', 'F3', 'F4', 'F5']);
+  });
+
+  it('배분 실행 가능 여부는 상담 질문에 없다 — 자산배분 화면이 보여 준다', () => {
+    expect(faqList.map(f => f.질문)).not.toContain('이 배분안을 실행할 수 있나요?');
+    expect(faqList.map(f => f.id as string)).not.toContain('F6');
   });
 
   it('11쪽이 적은 질문과 같다', () => {
@@ -41,7 +46,6 @@ describe('FAQ — 11쪽 6개 질문만', () => {
       '목표까지 매달 얼마가 필요하나요?',
       '은퇴 후 소득 공백이 있나요?',
       '현재 주거안과 다른 안은 얼마나 차이나나요?',
-      '이 배분안을 실행할 수 있나요?',
     ]);
   });
 
@@ -80,11 +84,11 @@ describe('FAQ — 11쪽 6개 질문만', () => {
     }
   });
 
-  it('배분 실행 가능 여부가 가용액과 같다', () => {
-    const f6 = faq답(plan, 'F6')!;
+  it('배분 실행 가능 여부 계산은 그대로 남아 있다 — 자산배분 화면이 쓴다', () => {
+    // 상담 FAQ 에서는 뺐지만 `allocation` 의 값과 판정은 바뀌지 않았다.
     const 합계 = plan.allocation.보기.항목.reduce((s, it) => s + plan.allocation.보기.금액[it.키], 0);
     expect(합계).toBeLessThanOrEqual(plan.allocation.보기.예산.배분가능액);
-    expect(f6.본문.join(' ')).toContain('실행할 수 있습니다');
+    expect(plan.allocation.보기.예산.배분가능액).toBeGreaterThan(0);
   });
 
   it('모든 답변에 인용 지표가 붙는다', () => {

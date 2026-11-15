@@ -101,7 +101,7 @@
 | `lib/household/project.ts` | 가구 → 엔진 입력 **한 방향 투영**. 김OO 왕복 시 86칸 동일 |
 | `lib/household/plan-result.ts` | `calculateHouseholdPlan` — 결과를 **한 번만** 만든다. 지표마다 metricId·memberId·단위·기간·scenarioId·inputVersion·policyVersion·근거 |
 | `lib/household/retirement.ts` | 8쪽 계약 — 월 순지출·월 금융자산, 필요 시작자금, 부족액, 구성원별 은퇴·연금 사건 |
-| `lib/household/faq.ts` | 11쪽 6개 질문만. 답은 PlanResult 지표에서만 |
+| `lib/household/faq.ts` | 상담 화면 질문 5개만. 답은 PlanResult 지표에서만 |
 | `lib/household/income-adjust.ts` | 연봉 조정 (솔로=본인, 부부=합산+각자) |
 | `lib/household/profile.ts` | 고객 개요 문구를 저장 데이터로 조립 |
 | `lib/advisor-facts.ts` | AI 에 넘기는 사실 목록 + **대상 검증** |

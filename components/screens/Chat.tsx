@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { 상담범위 } from "../../lib/data/checklist";
 import { ruleBasedAdvisor, type AdvisorContext } from "../../lib/advisor";
-import { faq답들, 숨긴faq, 제외질문 } from "../../lib/household/faq";
+import { faq답들 } from "../../lib/household/faq";
 import { 지표표시 } from "../../lib/household/plan-result";
 import RichText from "../ui/RichText";
 import AdvisorAsk from "./AdvisorAsk";
@@ -25,10 +25,11 @@ export default function Chat() {
   const 프로필 = 프로필만들기(client.household, client.goals);
   // 고객의 목표와 고른 주거안까지 넘긴다 — 답변이 고객별로 갈린다.
   const ctx: AdvisorContext = { input, goals: client.goals, selected };
-  // A4·11쪽: 추천 FAQ 는 **계산 결과로 검증할 수 있는 6개 질문만** 둔다.
+  // A4·11쪽: 추천 FAQ 는 **계산 결과로 검증할 수 있는 질문만** 둔다.
   // 답은 전부 PlanResult 의 지표에서 꺼낸다 — FAQ 가 자체 재계산하지 않는다.
+  // 답할 수 없는 질문 목록은 화면에 늘어놓지 않는다. 실제로 그런 질문이 들어오면
+  // 「직접 질문하기」가 `금지주제검사` 로 그 자리에서 거절한다.
   const 질문들 = faq답들(plan);
-  const 숨긴질문 = [...숨긴faq(plan), ...제외질문];
   const [열린질문, set열린질문] = useState<string>("");
   // 고객이 바뀌면 열려 있던 질문이 목록에서 사라질 수 있다.
   const 현재질문: string = 질문들.some((q) => q.id === 열린질문) ? 열린질문 : (질문들[0]?.id ?? "");
@@ -121,18 +122,6 @@ export default function Chat() {
               {q.상태 === "입력필요" && <span className={s.badge} style={{ marginLeft: 6 }}>입력 필요</span>}
             </button>
           ))}
-          {숨긴질문.length > 0 && (
-            <ul className={u.hiddenQuestions}>
-              {숨긴질문.map((q) => (
-                <li key={q.질문}>
-                  <b>{q.질문}</b>
-                  <span>{q.이유}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {/* 자유 질문은 로그인 사용자만 — /demo(읽기 전용)에서는 숨긴다 */}
-          {!readOnly && <AdvisorAsk />}
         </div>
 
         {답 && (
@@ -176,6 +165,10 @@ export default function Chat() {
             </div>
           </>
         )}
+
+        {/* 자유 질문은 답변 아래에 따로 둔다 — 질문 버튼 줄(flex) 안에 큰 입력 박스가
+            끼어 2단처럼 보이지 않게. 로그인 사용자만, /demo(읽기 전용)에서는 숨긴다 */}
+        {!readOnly && <AdvisorAsk />}
       </section>
 
       <section className={s.panel}>
