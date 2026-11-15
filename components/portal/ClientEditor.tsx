@@ -16,7 +16,7 @@ import { useClientStore } from './ClientStoreProvider';
 import { 새고객만들기, 입력만들기, type ClientRecord } from '@/lib/plan';
 import { validateInput } from '@/lib/client-fields';
 import { defaultGoals, validateGoalSelection, type FinancialGoal } from '@/lib/goals';
-import { 가구가격이바뀌면목표에, 매매가충돌, 목표금액이바뀌면가구에 } from '@/lib/housing-price';
+import { 가구가격이바뀌면목표에, 매매가맞추기, 매매가충돌, 목표금액이바뀌면가구에 } from '@/lib/housing-price';
 import { 빈가구 } from '@/lib/household/blank';
 import { 가구검증 } from '@/lib/household/validate';
 import type { HouseholdPlanInput } from '@/lib/household/types';
@@ -43,6 +43,16 @@ function Form({ client, store }: { client?: ClientRecord; store: ReturnType<type
   function 목표바꿈(next: FinancialGoal[]) {
     setHousehold(h => 목표금액이바뀌면가구에(goals, next, h));
     setGoals(next);
+  }
+
+  /**
+   * 충돌을 고른 금액으로 맞춘다 — 목표 금액과 희망 주택 가격을 **함께** 바꾼다.
+   * 조용히 한쪽으로 계산하지 않기 위해, 선택이 있을 때만 맞춘다.
+   */
+  function 가격선택(금액: number) {
+    const r = 매매가맞추기(household, goals, 금액);
+    setHousehold(r.household);
+    setGoals(r.goals);
   }
 
   function 가구바꿈(next: HouseholdPlanInput) {
@@ -140,6 +150,7 @@ function Form({ client, store }: { client?: ClientRecord; store: ReturnType<type
               물가상승률={물가상승률}
               저장된매매가={client?.input.희망매매가 ?? null}
               충돌={충돌}
+              onResolve={가격선택}
             />
           }
           profileFields={

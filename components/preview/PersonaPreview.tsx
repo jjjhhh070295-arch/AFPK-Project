@@ -51,7 +51,7 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
 }) {
   const params = useSearchParams();
   const [active, setActive] = useState(() => initialStep ?? stepFromParam(params.get("step")));
-  const { selected, input, client } = usePlan();
+  const { selected, input, client, 가격선택 } = usePlan();
   const meta = steps[active]!;
   const 가격충돌 = 매매가충돌(client.household, client.goals, client.initialInput?.희망매매가);
 
@@ -124,10 +124,24 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
             실제 저장 실패는 아래 경고로 알린다 — 저장 상태를 숨기지는 않는다. */}{storageError && <span>저장 확인 필요</span>}</div>}
           {storageError && <p className={portal.error} role="alert">{storageError}</p>}
           {가격충돌 && (
-            <p className={portal.error} role="alert">
-              내 집 마련 목표 금액 {formatKRW(가격충돌.목표금액)}과 희망 주택 가격 {formatKRW(가격충돌.가구가격)}이 다릅니다.
-              어느 가격을 쓸지 알 수 없어, 재무 계산은 희망 주택 가격을 사용합니다. 고객 정보 수정에서 한쪽으로 맞춰 주세요.
-            </p>
+            <div className={portal.error} role="alert">
+              <b>목표 금액과 희망 주택 가격이 다릅니다 — 어느 값을 쓸지 선택</b>
+              <p style={{ margin: "6px 0 0" }}>
+                내 집 마련 목표 금액 {formatKRW(가격충돌.목표금액)} · 희망 주택 가격 {formatKRW(가격충돌.가구가격)}. 고르기
+                전에는 어느 쪽도 설계 가격으로 쓰지 않습니다 — 아래 숫자는 희망 주택 가격 기준이라 목표 금액과 다를 수
+                있습니다.
+              </p>
+              {!readOnly && (
+                <p style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "10px 0 0" }}>
+                  <button type="button" className={s.button} onClick={() => 가격선택(가격충돌.목표금액)}>
+                    목표 금액 {formatKRW(가격충돌.목표금액)} 쓰기
+                  </button>
+                  <button type="button" className={s.button} onClick={() => 가격선택(가격충돌.가구가격)}>
+                    희망 주택 가격 {formatKRW(가격충돌.가구가격)} 쓰기
+                  </button>
+                </p>
+              )}
+            </div>
           )}
           <Stepper active={active} go={setActive} />
 

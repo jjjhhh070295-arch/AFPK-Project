@@ -8,6 +8,7 @@ import { 주거조달, type ScenarioKey, type 조달 } from "../lib/calc/housing
 import { 현금흐름, type 현금흐름결과 } from "../lib/calc/cashflow";
 import { calculatePlan, defaultSettings, 입력만들기, type ClientRecord } from "../lib/plan";
 import { calculateHouseholdPlan, type PlanResult } from "../lib/household/plan-result";
+import { 가구가격이바뀌면목표에, 매매가맞추기 } from "../lib/housing-price";
 import { 가구반영 } from "../lib/household/sync";
 import {
   ensureAllocation,
@@ -61,6 +62,11 @@ export type PlanState = {
   /** 4단계에서 고른 설계안. 5·6단계가 이 값을 따른다. */
   selected: Exclude<ScenarioKey, "매수">;
   select: (k: Exclude<ScenarioKey, "매수">) => void;
+  /**
+   * 목표 금액과 희망 주택 가격이 어긋났을 때 **고른 금액으로 맞춘다.**
+   * 화면이 선택을 받아 부른다 — 조용히 한쪽으로 계산하지 않는다.
+   */
+  가격선택: (금액: number) => void;
   /** 개선안(신생아 특례 대환)을 설계안에 포함할지 */
   대환적용: boolean;
   set대환적용: (v: boolean) => void;
@@ -166,11 +172,27 @@ export function PlanProvider({ children, client, onUpdate, readOnly = false }: {
     setInput: patch =>
       onUpdate(c => {
         const household = 가구반영(c.household, patch);
-        return { ...c, household, input: 입력만들기(household, c.goals) };
+        /*
+         * 희망 주택 가격을 바꾸면 **활성 매수 목표 금액도 같이 바꾼다.**
+         *
+         * 전에는 가구 칸만 바꿨다. 그러면 실거래가로 적용한 목표 금액(예: 69억)과
+         * 가구 가격이 어긋나 「어느 값이 의도인지 알 수 없는」 충돌이 되고, 계산은
+         * 조용히 가구 가격을 썼다. 두 값은 같은 주택의 가격이므로 함께 움직인다.
+         */
+        const goals =
+          patch.희망매매가 === undefined
+            ? c.goals
+            : 가구가격이바뀌면목표에(c.goals, household.housing.희망매매가);
+        return { ...c, household, goals, input: 입력만들기(household, goals) };
       }),
     reset: () => onUpdate(c => ({ ...c, input: 입력만들기(c.household, c.goals), settings: defaultSettings() })),
     changed: (Object.keys(defaultInput) as (keyof PersonaInput)[]).filter(k => input[k] !== client.initialInput[k]),
     selected, select: selected => patchSettings({ selected }),
+    가격선택: 금액 =>
+      onUpdate(c => {
+        const r = 매매가맞추기(c.household, c.goals, 금액);
+        return { ...c, household: r.household, goals: r.goals, input: 입력만들기(r.household, r.goals) };
+      }),
     대환적용, set대환적용: 대환적용 => patchSettings({ 대환적용 }),
     대환금리, set대환금리: 대환금리 => patchSettings({ 대환금리 }),
     투자수익률, set투자수익률: 투자수익률 => patchSettings({ 투자수익률 }),

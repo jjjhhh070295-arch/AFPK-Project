@@ -53,6 +53,8 @@ type Props = {
   /** 마지막 저장본의 희망 매매가. 없으면 아직 저장 전이다. */
   저장된매매가?: number | null;
   충돌?: 주택가격충돌 | null;
+  /** 충돌을 고른 금액으로 맞춘다 (목표 금액 = 희망 주택 가격) */
+  onResolve?: (금액: number) => void;
 };
 
 const num = (v: string): number | null => (v.trim() === '' ? null : Number(v));
@@ -221,11 +223,13 @@ function ChildcarePanel({ goal, onChange, 계획연도, 물가상승률 }: { goa
   );
 }
 
-function HousingPanel({ goal, onChange, 저장된매매가, 충돌 }: {
+function HousingPanel({ goal, onChange, 저장된매매가, 충돌, onResolve }: {
   goal: FinancialGoal & { type: 'housing' };
   onChange: (goal: FinancialGoal) => void;
   저장된매매가: number | null;
   충돌: 주택가격충돌 | null;
+  /** 충돌을 고른 금액으로 맞춘다 — 목표 금액과 희망 주택 가격을 함께 바꾼다 */
+  onResolve?: (금액: number) => void;
 }) {
   const d: HousingDetails = goal.details;
   const typeId = useId();
@@ -250,7 +254,18 @@ function HousingPanel({ goal, onChange, 저장된매매가, 충돌 }: {
         </label>
       </div>
       <LandPermitNotice 지역={d.지역} 유형={d.거래유형 === '매매' ? '매매' : d.거래유형} />
-      <HousingLookup
+      {/*
+        실거래가 조회는 **매매 목표에서만** 쓴다. 매매 실거래가는 주택 전체 가격이라
+        전세 보증금·월세 목표에 넣을 값이 아니고, 넣어도 희망 주택 가격으로 전달되지
+        않아 조용히 어긋났다.
+      */}
+      {!매매 && (
+        <p className={g.sourceNote}>
+          실거래가 조회는 거래 유형이 「매매」일 때만 쓸 수 있어요. 전세 보증금·월세는 확인한 조건을 금액 칸에 직접 입력해
+          주세요.
+        </p>
+      )}
+      {매매 && <HousingLookup
         key={goal.id}
         goal={goal}
         // 적용 버튼을 눌러야 금액이 바뀐다. 스냅샷도 함께 저장한다.
@@ -275,7 +290,7 @@ function HousingPanel({ goal, onChange, 저장된매매가, 충돌 }: {
         }
         // 조회에서 고른 지역·단지·면적을 목표 상세에 그대로 반영한다 (입력 하나로 합침)
         onDetail={patch => setDetail(patch)}
-      />
+      />}
       {적용됨 && 스냅 && (
         <p className={g.sourceNote}>
           설계 가격에 적용됨 · {formatKRW(스냅.금액)}
@@ -294,9 +309,21 @@ function HousingPanel({ goal, onChange, 저장된매매가, 충돌 }: {
         </p>
       )}
       {충돌 && 매매 && (
-        <p role="alert" className={g.lookupError}>
-          목표 금액 {formatKRW(충돌.목표금액)}과 희망 주택 가격 {formatKRW(충돌.가구가격)}이 다릅니다. 어느 쪽을 쓸지 알 수 없어 계산은 희망 주택 가격을 사용합니다. 한쪽에 맞춰 수정해 주세요.
-        </p>
+        <div role="alert" className={g.lookupError}>
+          <b>목표 금액과 희망 주택 가격이 다릅니다 — 어느 값을 쓸지 선택</b>
+          <p style={{ margin: '6px 0 10px' }}>
+            목표 금액 {formatKRW(충돌.목표금액)} · 희망 주택 가격 {formatKRW(충돌.가구가격)}. 고르기 전에는 두 값을 그대로
+            두고, 조용히 한쪽으로 계산하지 않습니다.
+          </p>
+          <div className={g.refActions}>
+            <button type="button" className={g.apply} onClick={() => onResolve?.(충돌.목표금액)}>
+              목표 금액 {formatKRW(충돌.목표금액)} 쓰기
+            </button>
+            <button type="button" className={g.apply} onClick={() => onResolve?.(충돌.가구가격)}>
+              희망 주택 가격 {formatKRW(충돌.가구가격)} 쓰기
+            </button>
+          </div>
+        </div>
       )}
       {미저장 && (
         <p role="status" className={g.sourceNote}>
@@ -351,13 +378,14 @@ function VehiclePanel({ goal, onChange }: { goal: FinancialGoal & { type: 'vehic
   );
 }
 
-function Panel({ goal, onChange, 계획연도, 물가상승률, 저장된매매가, 충돌 }: {
+function Panel({ goal, onChange, 계획연도, 물가상승률, 저장된매매가, 충돌, onResolve }: {
   goal: FinancialGoal;
   onChange: (goal: FinancialGoal) => void;
   계획연도: number;
   물가상승률: number;
   저장된매매가: number | null;
   충돌: 주택가격충돌 | null;
+  onResolve?: (금액: number) => void;
 }) {
   switch (goal.type) {
     case 'marriage':
@@ -365,7 +393,7 @@ function Panel({ goal, onChange, 계획연도, 물가상승률, 저장된매매�
     case 'childcare':
       return <ChildcarePanel goal={goal} onChange={onChange} 계획연도={계획연도} 물가상승률={물가상승률} />;
     case 'housing':
-      return <HousingPanel goal={goal} onChange={onChange} 저장된매매가={저장된매매가} 충돌={충돌} />;
+      return <HousingPanel goal={goal} onChange={onChange} 저장된매매가={저장된매매가} 충돌={충돌} onResolve={onResolve} />;
     case 'vehicle':
       return <VehiclePanel goal={goal} onChange={onChange} />;
     default:
@@ -386,7 +414,7 @@ function Panel({ goal, onChange, 계획연도, 물가상승률, 저장된매매�
 /** 상세 패널의 DOM id — 바로가기와 스크롤이 같은 값을 쓴다. */
 const 패널id = (goalId: string) => `goal-panel-${goalId}`;
 
-export default function GoalPicker({ goals, onChange, 계획연도, 물가상승률, 저장된매매가 = null, 충돌 = null }: Props) {
+export default function GoalPicker({ goals, onChange, 계획연도, 물가상승률, 저장된매매가 = null, 충돌 = null, onResolve }: Props) {
   const 선택수 = selectedGoals(goals).length;
   const builtIn = goalCatalog.map(def => goals.find(go => go.type === def.type)).filter((go): go is FinancialGoal => !!go);
   const customs = goals.filter(go => go.type === 'custom');
@@ -458,7 +486,7 @@ export default function GoalPicker({ goals, onChange, 계획연도, 물가상승
             <h4>{goalDefinition(goal.type).이름} 상세</h4>
             <a className={g.panelUp} href="#goals">↑ 목표 목록</a>
           </div>
-          <Panel goal={goal} onChange={next => set(goal.id, () => next)} 계획연도={계획연도} 물가상승률={물가상승률} 저장된매매가={저장된매매가} 충돌={충돌} />
+          <Panel goal={goal} onChange={next => set(goal.id, () => next)} 계획연도={계획연도} 물가상승률={물가상승률} 저장된매매가={저장된매매가} 충돌={충돌} onResolve={onResolve} />
         </div>
       ))}
 
