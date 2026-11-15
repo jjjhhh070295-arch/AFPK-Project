@@ -9,6 +9,7 @@ import u from "../ui/ui.module.css";
 import Heading from "../ui/Heading";
 import InfoTip from "../ui/InfoTip";
 import { StatusBadge } from "../ui/Badges";
+import MoneyInput from "../ui/MoneyInput";
 import GiftWarning, { GiftBadge } from "../ui/GiftWarning";
 
 type 필드 = {
@@ -20,6 +21,8 @@ type 필드 = {
   /** 화면 표기 */
   fmt: (v: number) => string;
   도움말: string;
+  /** 슬라이더 범위를 넘는 금액도 그대로 쓰도록 숫자 입력을 함께 둔다 */
+  숫자입력?: boolean;
 };
 
 // A5: 「남편 세전 연봉」 슬라이더는 `IncomeAdjust` 로 옮겼다 —
@@ -70,6 +73,8 @@ const 필드들: 필드[] = [
     step: 50_000_000,
     fmt: (v) => formatKRW(v),
     도움말: "전세가는 이 금액에 전세가율을 곱해 구합니다. 매수안의 한도에도 영향을 줍니다.",
+    // 실거래가로 적용한 금액은 슬라이더 범위를 넘을 수 있다. 자르지 않고 숫자로 입력한다.
+    숫자입력: true,
   },
 ];
 
@@ -101,6 +106,16 @@ function Slider({ f }: { f: 필드 }) {
         value={v}
         onChange={(e) => setInput({ [f.key]: Number(e.target.value) } as Partial<PersonaInput>)}
       />
+      {f.숫자입력 && (
+        <MoneyInput
+          label="직접 입력"
+          value={v}
+          onChange={(금액: number | null) => {
+            if (금액 !== null && 금액 > 0) setInput({ [f.key]: 금액 } as Partial<PersonaInput>);
+          }}
+          hint="실거래가로 적용한 금액처럼 슬라이더 범위를 넘는 값도 그대로 씁니다."
+        />
+      )}
       {변경됨 && (
         <small style={{ fontSize: 11, color: "#90641b", fontWeight: 600 }}>
           등록 시 입력값 {f.fmt(기본)} 에서 변경됨

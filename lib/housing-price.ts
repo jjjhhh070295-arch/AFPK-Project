@@ -18,6 +18,18 @@ function 가격(v: number | null | undefined): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
+/**
+ * 이 목표에 **아파트 매매 실거래가를 적용할 수 있는가.**
+ *
+ * 매매 실거래가는 주택 전체 가격이다. 전세·월세 목표의 금액(보증금·월세)과는 단위가
+ * 다르고, `활성매수목표` 가 아니라서 희망 주택 가격으로도 전달되지 않는다. 전에는
+ * 거래유형과 무관하게 조회 UI 가 열려 있어서, 전세 목표에 69억을 적용하면 **아무
+ * 경고 없이** 목표 금액만 69억이 되고 계산은 예전 매매가로 돌아갔다.
+ */
+export function 실거래적용가능(goal: FinancialGoal): boolean {
+  return goal.type === 'housing' && (goal.details.거래유형 ?? '매매') === '매매';
+}
+
 /** 선택된 매매 목표. 전세·월세는 매매 설계 가격에 연결하지 않는다. */
 export function 활성매수목표(goals: FinancialGoal[]): (FinancialGoal & { type: 'housing' }) | undefined {
   return goals.find((g): g is FinancialGoal & { type: 'housing' } =>
@@ -78,6 +90,19 @@ export function 가구가격이바뀌면목표에(goals: FinancialGoal[], 금액
   const next = 설계가격출처(goal, 금액);
   if (next === goal) return goals;
   return goals.map(g => (g.id === goal.id ? next : g));
+}
+
+/**
+ * 충돌을 **사용자가 고른 금액으로** 맞춘다 (목표 금액 = 희망 주택 가격).
+ *
+ * 조용히 한쪽을 고르지 않기 위해 화면이 선택을 받아 이 함수를 부른다.
+ */
+export function 매매가맞추기(
+  household: HouseholdPlanInput,
+  goals: FinancialGoal[],
+  금액: number,
+): { household: HouseholdPlanInput; goals: FinancialGoal[] } {
+  return { household: 가구에(household, 금액), goals: 가구가격이바뀌면목표에(goals, 금액) };
 }
 
 /**
