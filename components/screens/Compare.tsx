@@ -21,6 +21,8 @@ import type { ScenarioKey } from "../../lib/calc/housing";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
 import { 공무원기준소득월액 } from "../../lib/data/pension";
 import { 노후생활비참고값, 노후참고생활비 } from "../../lib/household/policy";
+import { 판정라벨, 판정수준 } from "../../lib/household/feasibility";
+import { 임대조건출처 } from "../../lib/household/project";
 import { usePlan } from "../PlanContext";
 import CashflowChart from "../charts/CashflowChart";
 import RetirementChart from "../charts/RetirementChart";
@@ -34,6 +36,13 @@ import { StatusBadge, V5Badge } from "../ui/Badges";
 import { scenarioColors, scenarioNotes, scenarioTags } from "./previewData";
 
 const 선택가능: Exclude<ScenarioKey, "매수">[] = ["전세", "반전세", "월세"];
+
+/** 판정 수준별 색 — 가능/확인/불가를 한눈에 구분한다. */
+const 판정색: Record<"불가" | "확인" | "가능", { 배경: string; 글자: string }> = {
+  불가: { 배경: "#fdeaea", 글자: "#a32b2b" },
+  확인: { 배경: "#fdf3e3", 글자: "#90641b" },
+  가능: { 배경: "#e6f6ec", 글자: "#1d6b3a" },
+};
 
 /** 4단계 — 설계안 수립과 제시 */
 export default function Compare() {
@@ -67,12 +76,15 @@ export default function Compare() {
     set연금override,
     client,
     readOnly,
+    plan,
   } = usePlan();
 
   const { 노후, 선택노후, 적립, 적자, 결론 } = result;
   const 은퇴직전 = 은퇴직전생활비(input);
   // 1인 가구에 부부 참고값을 쓰지 않는다 (E3 완료 조건).
   const 가구기준 = input.가구인원 >= 2 ? ("부부" as const) : ("1인" as const);
+  // 전세보증금·월세가 직접 입력인지 추정인지 — 배지와 설명에 쓴다 (지시서 8절).
+  const 임대출처 = 임대조건출처(client.household);
 
   return (
     <>
@@ -90,43 +102,110 @@ export default function Compare() {
         {Object.values(housing).map((h) => {
           const 선택됨 = h.key === selected;
           const sc = h.key === "매수" ? null : cashflow.시나리오[h.key as Exclude<ScenarioKey, "매수">];
+          // 판정은 공통 계산 결과에서 읽는다 — 화면이 다시 판정하지 않는다.
+          const v = plan.feasibility.시나리오[h.key];
           return (
             <section key={h.key} className={`${s.panel} ${선택됨 ? s.selected : ""}`}>
               <span className={s.planTag}>{h.key === "반전세" ? `보증금 ${formatKRW(input.반전세보증금)} + 월세` : scenarioTags[h.key]}</span>
               <Icon kind={3} size={32} />
               <h2>{h.key}</h2>
-              <p className={s.muted}>결혼 첫해 월 주거비·상환</p>
+              <p className={s.muted}>
+                결혼 첫해 월 주거비·상환
+                {h.key !== "매수" && (
+                  <>
+                    {" "}
+                    <StatusBadge status={임대출처.전세 === "직접입력" && (h.key === "전세" || 임대출처.월세 === "직접입력") ? "직접 입력" : "가정"} />
+                  </>
+                )}
+              </p>
               <div className={s.planPrice} style={{ color: scenarioColors[h.key] }}>
                 {(h.월주거비합계 / 10_000).toFixed(1)}
                 <small>만 원</small>
               </div>
 
+              {/*
+                지시서 9절이 요구한 항목을 한 카드에 모두 적는다 — 초기 필요자금·확보
+                가능자금·부족액, 추정 대출액, 월 부담, 생활·양육비 반영 후 잔액, 목표
+                적립 반영 후 잔액, 노후 부족액, 주요 미래 적자 시점, 종합 판정과 이유.
+              */}
               {(
                 [
-                  ["보증금 / 가격", formatKRW(h.필요액)],
-                  ["주 대출 실행액", formatKRW(h.주대출실행액)],
-                  ["신용대출", formatKRW(h.신용대출)],
-                  ["세후 소득 대비", formatPct(h.세후월소득대비)],
-                  ["첫해 월 여유", sc ? formatMan(sc.첫해월여유) : "—"],
+                  ["초기 필요자금", formatKRW(v.A.필요액)],
+                  ["확보 가능자금", `${formatKRW(v.A.확보가능)} (자기자금 ${formatKRW(v.A.자기자금)})`],
+                  ["초기자금 부족액", v.A.부족액 > 0 ? formatKRW(v.A.부족액) : "없음"],
+                  ["추정 대출액", v.B.추정대출합계 > 0 ? `${formatKRW(v.B.추정대출합계)} (추정)` : "없음"],
+                  ["세후 소득 대비 주거비", formatPct(h.세후월소득대비)],
+                  ["생활·양육비 반영 후 잔액(첫해)", sc ? formatMan(sc.첫해월여유) : "—"],
+                  ["10년 중 최저 월 잔액", v.C ? `${formatMan(v.C.최저월여유)} (${v.C.최저연도}년)` : "—"],
+                  ["목표 적립 반영 후 월 잔액", v.C ? formatMan(Math.max(0, v.C.지속가능월액)) : "—"],
+                  [
+                    "노후 부족 월 적립액",
+                    v.C
+                      ? v.C.노후.부족월적립 === null
+                        ? "확인 필요"
+                        : v.C.노후.부족월적립 > 0
+                          ? formatMan(v.C.노후.부족월적립)
+                          : "부족 없음"
+                      : "—",
+                  ],
+                  ["주요 적자 시점", v.C ? (v.C.적자연도.length > 0 ? `${v.C.적자연도.join("·")}년` : "없음") : "—"],
+                  // 8절: 전세대출의 월 이자와 만기 원금을 구분해 보여 준다
+                  ["대출 월 이자·원리금", h.주대출월부담 + h.신용대출월원리금 > 0 ? formatMan(h.주대출월부담 + h.신용대출월원리금) : "없음"],
+                  [
+                    "만기에 돌려줘야 하는 대출 원금",
+                    h.key === "매수" ? "원리금에 포함" : h.주대출실행액 > 0 ? formatKRW(h.주대출실행액) : "없음",
+                  ],
+                  ["계약 만기에 돌려받는 보증금", h.key === "월세" ? formatKRW(h.필요액) : formatKRW(h.필요액)],
                   ["10년 누적 여유", sc ? formatKRW(sc.최종누적여유) : "—"],
                 ] as [string, string][]
-              ).map(([k, v]) => (
+              ).map(([k, val]) => (
                 <div className={s.detail} key={k}>
                   <span>{k}</span>
-                  <b>{v}</b>
+                  <b>{val}</b>
                 </div>
               ))}
 
               <p className={s.planNote}>
                 {h.key === "매수" ? `미해결 부족분 ${formatKRW(h.미해결부족분)}` : scenarioNotes[h.key]}
               </p>
+
+              {/* 종합 판정 — 네 가지 상태 중 하나와 그 이유 */}
+              <p style={{ marginBottom: 8 }}>
+                <span
+                  className={s.badge}
+                  style={{
+                    background: 판정색[판정수준[v.종합]].배경,
+                    color: 판정색[판정수준[v.종합]].글자,
+                    fontWeight: 700,
+                  }}
+                >
+                  {판정라벨[v.종합]}
+                </span>
+              </p>
               <p className={s.note} style={{ marginBottom: 12 }}>
-                조달 시나리오 판정 — {h.판정}
+                {v.이유.map((줄, i) => (
+                  <span key={i} style={{ display: "block", marginBottom: 4 }}>
+                    {줄}
+                  </span>
+                ))}
+                {v.시뮬레이션전용 && (
+                  <span style={{ display: "block", marginTop: 4 }}>
+                    <b>비교용 시뮬레이션</b>입니다 — 입주한 것으로 보고 만든 현금흐름이 아닙니다.
+                  </span>
+                )}
               </p>
 
+              {/*
+                불가능한 안은 **실행안으로 확정하지 못하게** 막는다 (9절).
+                비교용으로 수치를 보는 것은 위 표에서 그대로 허용한다.
+              */}
               {h.key === "매수" ? (
-                <button type="button" disabled className={s.button} title="자기자금 부족으로 선택할 수 없습니다">
-                  선택 불가
+                <button type="button" disabled className={s.button} title="매수안은 이 화면에서 설계안으로 확정하지 않습니다">
+                  비교 전용 — 확정 불가
+                </button>
+              ) : !v.실행가능 ? (
+                <button type="button" disabled className={s.button} title={v.이유[0] ?? 판정라벨[v.종합]}>
+                  {판정라벨[v.종합]} — 확정 불가
                 </button>
               ) : (
                 <button
@@ -141,6 +220,64 @@ export default function Compare() {
           );
         })}
       </div>
+
+      {/* 8절 — 추정 임대료를 공식 시세처럼 쓰지 않는다 */}
+      <section className={s.panel}>
+        <Heading tag="RENT BASIS" title="전세보증금·월세는 어디서 온 값인가" />
+        <p className={s.muted}>
+          전세보증금은{" "}
+          {임대출처.전세 === "직접입력" ? (
+            <>
+              <b>확인한 임대 조건을 직접 입력</b>한 금액입니다.
+            </>
+          ) : (
+            <>
+              희망 주택 가격 {formatKRW(input.희망매매가)} × 평균 전세가율 {formatPct(input.전세가율)} 로 만든{" "}
+              <b>가정 기반 추정치</b>입니다 <StatusBadge status="가정" />. 그 아파트의 실제 전세 실거래가가 아니고, 계약
+              가능한 매물도 아닙니다.
+            </>
+          )}{" "}
+          월세는{" "}
+          {임대출처.월세 === "직접입력" ? (
+            <b>직접 입력한 금액</b>
+          ) : (
+            <>
+              (전세가 − 보증금) × 전월세전환율 {formatPct(input.전월세전환율)} 로 환산한 <b>추정치</b>입니다{" "}
+              <StatusBadge status="가정" />
+            </>
+          )}
+          . 고객 정보 수정 화면에서 확인한 보증금·월세를 직접 넣으면 그 값을 먼저 씁니다.
+        </p>
+        <p className={s.note} style={{ marginTop: 12 }}>
+          전세대출은 만기까지 이자만 내고 <b>원금은 만기에 한 번에 상환</b>합니다. 만기 연장이나 보증금 회수가 반드시 된다고
+          가정하지 않습니다 — 갱신 시점의 보증금 인상분은 현금흐름에 따로 넣었습니다.
+        </p>
+      </section>
+
+      {/*
+        고른 안이 더 이상 실행 불가면 **자동으로 다른 안을 고르지 않고** 재검토를 요청한다 (9절).
+      */}
+      {plan.feasibility.재검토필요 && (
+        <section className={s.panel} style={{ borderLeft: "3px solid #b3402f" }}>
+          <Heading tag="REVIEW" title="현재 선택안 재검토 필요" />
+          <p className={s.muted}>
+            {selected}안은 「{판정라벨[plan.feasibility.선택판정.종합]}」입니다. 자동으로 다른 안을 확정하지 않습니다 — 아래
+            이유를 확인하고 직접 고르거나 주거 조건·목표를 조정해 주세요.
+          </p>
+          <ul style={{ margin: "12px 0 0", paddingLeft: 18 }}>
+            {plan.feasibility.선택판정.이유.map((줄, i) => (
+              <li key={i} className={s.muted} style={{ marginBottom: 6 }}>
+                {줄}
+              </li>
+            ))}
+          </ul>
+          <p className={s.note} style={{ marginTop: 12 }}>
+            {plan.feasibility.실행가능안.length > 0
+              ? `실행안으로 확정할 수 있는 안: ${plan.feasibility.실행가능안.join(" · ")}`
+              : "지금 조건에서는 확정할 수 있는 안이 없습니다. 보증금·월세를 낮추거나 목표 시점을 조정해야 합니다."}
+          </p>
+        </section>
+      )}
 
       {/* 10년 현금흐름 차트 */}
       <section className={s.panel}>

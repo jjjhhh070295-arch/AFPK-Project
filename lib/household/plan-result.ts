@@ -19,7 +19,7 @@
 import { 현금흐름, 양육비가정구간, type 현금흐름결과 } from '../calc/cashflow';
 import { 입력만들기, type PlanSettings } from '../plan';
 import { 결혼시점자기자금, type 자기자금 } from '../calc/equity';
-import { 주거조달, type ScenarioKey, type 조달 } from '../calc/housing';
+import { 세후월소득합계2026, 주거조달, type ScenarioKey, type 조달 } from '../calc/housing';
 import { 나이설정, 적자연도, 노후결론만들기, 은퇴비교, 은퇴시뮬레이션, 은퇴전적립, 패널주거포함, type 노후결론, type 적립결과, type 은퇴시뮬레이션결과 } from '../calc/retirement';
 import { 월예산계산, 지속가능월배분 } from '../allocation/budget';
 import { ensureAllocation, 배분보기만들기, type 배분보기 } from '../allocation/allocation';
@@ -31,6 +31,7 @@ import type { PersonaInput } from '../data/persona';
 import { policyProfile, type PolicyProfile } from './policy';
 import { 구성원사건만들기, 가구연금공백, 가구은퇴시작, type 구성원사건 } from './retirement';
 import { 부족한입력, type 부족입력 } from './validate';
+import { 노후판정만들기, 실행가능성판정, 판정라벨, type 노후판정, type 실행가능성 } from './feasibility';
 import {
   가구월생활비,
   구성원연실수령,
@@ -117,6 +118,13 @@ export type PlanResult = {
     리포트: 리포트배분;
     노후연결: 노후연결;
   };
+  /**
+   * 주거안별 **통합 실행가능성 판정** (실행가능성 지시서 3·9절).
+   *
+   * 초기자금(A)·대출 확인(B)·생활·목표 유지(C)를 분리해 종합 판정을 낸다.
+   * 화면·FAQ·AI·리포트가 **이 판정만** 읽는다 — 화면마다 다시 판정하지 않는다.
+   */
+  feasibility: 실행가능성;
   순자산: { 총자산: number; 금융자산: number; 부채: number; 순자산: number; 월부채상환: number };
   warnings: Warning[];
   /** 엔진에 넘긴 평평한 입력 — 기존 화면이 그대로 읽을 수 있게 함께 돌려준다 */
@@ -237,6 +245,11 @@ export function 확정지표(result: PlanResult): Metric[] {
   return result.metrics.filter(m => m.상태 === '계산완료' && m.값 !== null);
 }
 
+/** 아직 계산하지 않은 노후 판정 자리 — 루프에서 바로 채운다. */
+function 빈노후판정(): 노후판정 {
+  return { 필요월적립: null, 가능월적립: null, 부족월적립: null, 충족: false, 조건부: true, 근거: '계산 전' };
+}
+
 // ---------------------------------------------------------------------------
 // 본체
 // ---------------------------------------------------------------------------
@@ -304,6 +317,57 @@ export function calculateHouseholdPlan(args: 계산입력): PlanResult {
   const 리포트 = 리포트배분만들기(보기);
   const 노후연결 = 노후연결만들기(보기, settings.투자수익률);
 
+  const 입력필요 = 부족한입력(household);
+
+  // --- 실행가능성 판정 (지시서 3·9절) ---
+  //
+  // 주거안마다 ① 초기자금 ② 대출 확인 ③ 생활·목표 유지를 따로 보고 종합 판정을 낸다.
+  // 숫자는 위에서 이미 계산한 것을 **그대로** 쓴다 — 카드와 현금흐름이 같은 조건·같은
+  // 연도를 쓰게 하려는 것이고(4절), 그래서 엑셀 대조 결과도 달라지지 않는다.
+  const 임대안 = ['전세', '반전세', '월세'] as const;
+  const 연금미확인 = 사건.some(e => e.연금확인 === '미확인');
+  const 지속가능월액: Record<(typeof 임대안)[number], number> = { 전세: 0, 반전세: 0, 월세: 0 };
+  const 노후판정들: Record<(typeof 임대안)[number], 노후판정> = {
+    전세: 빈노후판정(),
+    반전세: 빈노후판정(),
+    월세: 빈노후판정(),
+  };
+  for (const key of 임대안) {
+    const sc = cf.시나리오[key];
+    지속가능월액[key] = 지속가능월배분(sc, input.비상자금).월액;
+    const 그안보기 = key === 선택 ? 보기 : 배분보기만들기(input, key, goals, 배분설정, 오늘);
+    // 고른 안은 확정 배분액, 다른 안은 그 안에서의 추천 배분액을 「가능 적립액」으로 본다.
+    const 연금배분 =
+      key === 선택 ? 보기.금액['연금'] : (그안보기.항목.find(it => it.키 === '연금')?.추천 ?? null);
+    const 그안결론 =
+      key === 선택
+        ? 결론
+        : 노후결론만들기(
+            input,
+            은퇴시뮬레이션(input, key, settings.투자수익률, 노후옵션),
+            은퇴전적립(input, key, settings.투자수익률, settings.노후충격, settings.퇴직급여반영, settings.퇴직연금설정).적립연수,
+            적자연도(input, key),
+          );
+    노후판정들[key] = 노후판정만들기({
+      연간추가적립실질: 그안결론.연간추가적립실질,
+      추가적립필요: 그안결론.추가적립필요,
+      연금배분월액: 연금배분,
+      연금미확인,
+      입력부족: 입력필요.length > 0,
+    });
+  }
+  const feasibility = 실행가능성판정({
+    조달,
+    시나리오현금흐름: cf.시나리오,
+    지속가능월액,
+    노후: 노후판정들,
+    세후월소득: 세후월소득합계2026(input),
+    선택,
+    DSR한도: input.DSR한도,
+    입력부족: 입력필요.length > 0,
+    비상자금: input.비상자금,
+  });
+
   // --- 순자산 (자산 ID 기준 한 번만 합산) ---
   const 자산 = {
     총자산: 총자산(household),
@@ -313,7 +377,6 @@ export function calculateHouseholdPlan(args: 계산입력): PlanResult {
     월부채상환: 월부채상환(household),
   };
 
-  const 입력필요 = 부족한입력(household);
   const metrics: Metric[] = [];
   const M = (a: Parameters<typeof 지표>[1]) => metrics.push(지표(메타, a));
 
@@ -383,8 +446,49 @@ export function calculateHouseholdPlan(args: 계산입력): PlanResult {
     M({ metricId: `allocation.${slug}.final`, 라벨: `${it.이름} 확정 배분`, 값: 보기.금액[it.키], 단위: '원/월', 기간: '월', 근거: 배분설정.적용 ? `${배분설정.적용.적용시각} 적용` : '아직 적용하지 않았습니다 (추천값)' });
   }
 
+  // 실행가능성 — 판정 코드는 문자열이라 지표로 두지 않고 `feasibility` 로 내려보낸다.
+  // 지표로는 **판정의 근거가 되는 숫자**를 둔다. AI 검증·FAQ·리포트가 같은 값을 쓴다.
+  for (const key of ['전세', '반전세', '월세', '매수'] as ScenarioKey[]) {
+    const v = feasibility.시나리오[key];
+    M({ metricId: 'feasibility.initial_shortfall', 라벨: `${key} 초기자금 부족액`, 값: v.A.부족액, 단위: '원', 기간: '시점', scenarioId: key, 근거: `필요 ${만원라벨(v.A.필요액)} − 자기자금 ${만원라벨(v.A.자기자금)} − 추정 대출 ${만원라벨(v.A.추정대출)}` });
+    M({ metricId: 'feasibility.estimated_loan', 라벨: `${key} 추정 대출액`, 값: v.B.추정대출합계, 단위: '원', 기간: '시점', scenarioId: key, 근거: '규정 기반 조달 시나리오 가정. 승인액이 아닙니다' });
+    if (v.C) {
+      M({ metricId: 'feasibility.min_cumulative', 라벨: `${key} 10년 중 최저 누적 잔액`, 값: v.C.최저누적, 단위: '원', 기간: '기간', scenarioId: key, 근거: `${v.C.최저누적연도}년 (비상자금 포함). 0 아래면 적자 연도를 메울 수 없습니다` });
+      M({ metricId: 'feasibility.sustainable_monthly', 라벨: `${key} 10년 유지 가능 월 배분액`, 값: v.C.지속가능월액, 단위: '원/월', 기간: '월', scenarioId: key, 근거: '생활·양육비·주거비를 낸 뒤 10년 내내 낼 수 있는 금액' });
+    }
+  }
+  const 선택C = feasibility.선택판정.C;
+  if (선택C) {
+    M({ metricId: 'retirement.required_monthly_saving', 라벨: '노후 목표에 필요한 월 적립액', 값: 선택C.노후.필요월적립, 단위: '원/월', 기간: '월', 근거: 선택C.노후.근거, 실질: 선택C.노후.필요월적립, 기준연도: 2026, 상태: 선택C.노후.필요월적립 === null ? '입력필요' : '계산완료' });
+    M({ metricId: 'retirement.possible_monthly_saving', 라벨: '지금 가능한 월 적립액', 값: 선택C.노후.가능월적립, 단위: '원/월', 기간: '월', 근거: '현재 배분에서 연금으로 가는 금액', 상태: 선택C.노후.가능월적립 === null ? '입력필요' : '계산완료' });
+    M({ metricId: 'retirement.saving_shortfall', 라벨: '모자란 월 적립액', 값: 선택C.노후.부족월적립, 단위: '원/월', 기간: '월', 근거: '필요 월 적립액 − 지금 가능한 월 적립액 (2026년 실질)', 실질: 선택C.노후.부족월적립, 기준연도: 2026, 상태: 선택C.노후.부족월적립 === null ? '입력필요' : '계산완료' });
+  }
+
   // --- 경고 ---
   const warnings: Warning[] = [];
+  // 고른 안이 실행 불가면 **자동으로 다른 안을 고르지 않고** 재검토를 요청한다 (9절).
+  if (feasibility.재검토필요) {
+    const 대안 = feasibility.실행가능안;
+    warnings.push({
+      code: 'feasibility.selected_needs_review',
+      수준: '주의',
+      문구: `현재 선택안 재검토 필요 — ${선택}안은 「${판정라벨[feasibility.선택판정.종합]}」입니다. ${feasibility.선택판정.이유[0] ?? ''}${대안.length > 0 ? ` 실행안으로 확정할 수 있는 안: ${대안.join('·')}.` : ' 지금 조건에서는 확정할 수 있는 안이 없습니다 — 주거 조건이나 목표를 조정해야 합니다.'}`,
+    });
+  }
+  if (feasibility.선택판정.시뮬레이션전용) {
+    warnings.push({
+      code: 'feasibility.simulation_only',
+      수준: '확인필요',
+      문구: `${선택}안은 초기자금이 ${만원라벨(feasibility.선택판정.A.부족액)} 모자라 **비교용 시뮬레이션**입니다. 입주한 것으로 보고 만든 현금흐름이 아니며 실행안으로 확정할 수 없습니다.`,
+    });
+  }
+  if (선택C && !선택C.노후.충족 && (선택C.노후.부족월적립 ?? 0) > 0) {
+    warnings.push({
+      code: 'retirement.saving_shortfall',
+      수준: '주의',
+      문구: `노후 목표에 월 ${만원라벨(선택C.노후.필요월적립 ?? 0)} 가 필요한데 지금 낼 수 있는 금액은 월 ${만원라벨(선택C.노후.가능월적립 ?? 0)} 입니다. 월 ${만원라벨(선택C.노후.부족월적립 ?? 0)} 모자랍니다 (2026년 실질). 소득의 7% 를 넣었다는 것만으로 준비가 끝난 것은 아닙니다.`,
+    });
+  }
   if (적자.length > 0) {
     warnings.push({
       code: 'cashflow.deficit_years',
@@ -469,6 +573,7 @@ export function calculateHouseholdPlan(args: 계산입력): PlanResult {
       결론,
     },
     allocation: { 보기, 리포트, 노후연결 },
+    feasibility,
     순자산: 자산,
     warnings,
     input,

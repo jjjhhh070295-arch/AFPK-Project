@@ -4,6 +4,7 @@ import { 실행항목만들기 } from "../../lib/allocation/link";
 import { 고객확인항목 } from "../../lib/data/checklist";
 import { 적자연도 } from "../../lib/calc/retirement";
 import { formatKRW, formatMan } from "../../lib/format";
+import { 판정라벨 } from "../../lib/household/feasibility";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
 import u from "../ui/ui.module.css";
@@ -13,7 +14,7 @@ import Disclaimer from "../ui/Disclaimer";
 
 /** 5단계 — 설계안 실행 */
 export default function Execution() {
-  const { input, housing, cashflow, selected, result, client, updateClient, 배분 } = usePlan();
+  const { input, housing, cashflow, selected, result, client, updateClient, 배분, plan } = usePlan();
   // 「배분안 적용」을 누른 뒤에만 실행 항목이 생긴다 — 추천값을 확정한 계획처럼 보여주지 않는다.
   const 배분실행 = 실행항목만들기(배분.적용);
   const done = client.checklist;
@@ -147,6 +148,7 @@ export default function Execution() {
               ["주 대출 실행액", formatKRW(조달.주대출실행액)],
               ["신용대출", formatKRW(조달.신용대출)],
               ["첫해 월 부담", formatMan(조달.월주거비합계)],
+              ["실행가능성 판정", 판정라벨[plan.feasibility.선택판정.종합]],
               ["조달 시나리오 판정", 조달.판정],
             ] as [string, string][]
           ).map(([k, v]) => (

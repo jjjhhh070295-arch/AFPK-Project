@@ -8,6 +8,7 @@ import { 노후연결만들기 } from "../../lib/allocation/link";
 import { 만원파싱, 만원표시 } from "../../lib/money";
 import RichText from "../ui/RichText";
 import { formatKRW, formatMan } from "../../lib/format";
+import { 판정라벨, 판정수준 } from "../../lib/household/feasibility";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
 import u from "../ui/ui.module.css";
@@ -533,7 +534,7 @@ function RetirementLink() {
 
 /** 5단계 — 목표별 자산배분과 투자 포트폴리오 */
 export default function Allocation() {
-  const { 배분, 배분적용, 배분복원, readOnly } = usePlan();
+  const { 배분, 배분적용, 배분복원, readOnly, plan, selected } = usePlan();
   const [탭, set탭] = useState<"목표" | "포트폴리오">("목표");
   const 적용가능 = 배분.잔여 >= 0 && 배분.포트폴리오.검사.유효;
 
@@ -546,6 +547,34 @@ export default function Allocation() {
           기존 결과가 바뀌지 않습니다.
         </p>
       </Heading>
+
+      {/*
+        배분은 **고른 주거안의 판정** 위에서 짠다. 실행 불가로 판정된 안에 배분을
+        확정하면 실행할 수 없는 계획이 된다 — 같은 판정을 여기서도 읽어 알린다 (9절).
+      */}
+      <p
+        className={s.note}
+        style={{ marginBottom: 14, borderTop: "none", paddingTop: 0 }}
+      >
+        선택한 주거안 <b>{selected}</b> 의 실행가능성 판정 —{" "}
+        <b style={{ color: 판정수준[plan.feasibility.선택판정.종합] === "가능" ? "#1d6b3a" : 판정수준[plan.feasibility.선택판정.종합] === "확인" ? "#90641b" : "#a32b2b" }}>
+          {판정라벨[plan.feasibility.선택판정.종합]}
+        </b>
+        {plan.feasibility.재검토필요 && (
+          <>
+            {" "}
+            — 이 안은 실행안으로 확정할 수 없습니다. 주거 비교 화면에서 다른 안을 고르거나 조건을 조정해 주세요. 아래 배분은
+            참고용입니다.
+          </>
+        )}
+        {plan.feasibility.선택판정.C && (plan.feasibility.선택판정.C.노후.부족월적립 ?? 0) > 0 && (
+          <>
+            {" "}
+            노후 목표에는 월 {formatMan(plan.feasibility.선택판정.C.노후.필요월적립 ?? 0)} 가 필요하고 지금 낼 수 있는 금액은
+            월 {formatMan(plan.feasibility.선택판정.C.노후.가능월적립 ?? 0)} 입니다.
+          </>
+        )}
+      </p>
 
       <div className={a.tabs}>
         <button type="button" aria-pressed={탭 === "목표"} onClick={() => set탭("목표")}>

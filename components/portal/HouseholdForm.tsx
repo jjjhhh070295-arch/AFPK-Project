@@ -325,7 +325,10 @@ export default function HouseholdForm({ household: h, onChange, goalPicker, prof
 
       <section className={s.formSection} id="housing">
         <h2>07 · 주거</h2>
-        <p>입력한 주택 가격과 보증금으로 매수·전세·반전세·월세를 같은 기준으로 비교합니다.</p>
+        <p>
+          입력한 주택 가격과 보증금으로 매수·전세·반전세·월세를 같은 기준으로 비교합니다. 전세보증금과 월세는 확인한 임대
+          조건을 직접 넣으면 그 값을 먼저 씁니다. 비워 두면 평균 비율로 추정하고, 화면에 「가정 기반 추정」으로 표시합니다.
+        </p>
         <div className={s.fieldGrid}>
           <MoneyInput
             className={s.fieldLabel}
@@ -339,6 +342,20 @@ export default function HouseholdForm({ household: h, onChange, goalPicker, prof
             label="반전세 보증금"
             value={h.housing.반전세보증금}
             onChange={v => onChange({ ...h, housing: { ...h.housing, 반전세보증금: v } })}
+          />
+          <MoneyInput
+            className={s.fieldLabel}
+            label="전세보증금 (확인한 조건)"
+            value={h.housing.전세보증금}
+            onChange={v => onChange({ ...h, housing: { ...h.housing, 전세보증금: v } })}
+            hint="비우면 주택 가격 × 평균 전세가율로 추정합니다. 추정치는 그 아파트의 실제 전세 실거래가가 아닙니다."
+          />
+          <MoneyInput
+            className={s.fieldLabel}
+            label="월세 (확인한 조건)"
+            value={h.housing.월세}
+            onChange={v => onChange({ ...h, housing: { ...h.housing, 월세: v } })}
+            hint="비우면 전세가에서 보증금을 뺀 금액에 전월세전환율을 적용해 추정합니다."
           />
           <label className={s.fieldLabel}>
             <span>희망 지역 — 시·도</span>
