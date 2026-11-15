@@ -225,16 +225,8 @@ function HousingPanel({ goal, onChange }: { goal: FinancialGoal & { type: 'housi
     <>
       <p className={g.reference}>
         <b>목표금액은 희망 주택 가격에 반영됩니다</b>
-        지역·단지·전용면적을 적어 두면 실거래가 조회에서 같은 조건으로 찾습니다. 조회 결과를 선택하거나 「중간값 적용」을 눌러야 목표금액이 바뀝니다.
+        아래에서 시·도와 시·군·구를 고르고 단지명을 입력하면 그 조건으로 실거래가를 찾습니다. 조회 결과를 선택하거나 「중간값 적용」을 눌러야 목표금액이 바뀝니다.
       </p>
-      <div className={g.row}>
-        <Text label="지역 · 법정동" value={d.지역} onChange={v => setDetail({ 지역: v })} placeholder="예: 서울특별시 성동구 성수동1가" />
-        <Text label="단지명" value={d.단지} onChange={v => setDetail({ 단지: v })} placeholder="예: OO아파트" />
-        <label className={g.field}>
-          <span>전용면적 <em>㎡</em></span>
-          <input type="number" min={0} max={500} step={0.01} inputMode="decimal" placeholder="예: 84.95" value={str(d.전용면적)} onChange={e => setDetail({ 전용면적: num(e.target.value) })} />
-        </label>
-      </div>
       <div className={g.row}>
         <label className={g.field} htmlFor={typeId}>
           <span>거래 유형</span>
@@ -245,10 +237,27 @@ function HousingPanel({ goal, onChange }: { goal: FinancialGoal & { type: 'housi
       </div>
       <LandPermitNotice 지역={d.지역} 유형={d.거래유형 === '매매' ? '매매' : d.거래유형} />
       <HousingLookup
+        key={goal.id}
         goal={goal}
         // 적용 버튼을 눌러야 금액이 바뀐다. 스냅샷도 함께 저장한다.
         onApply={(금액, source, 스냅샷) =>
-          onChange({ ...goal, targetAmount: 금액, source, details: { ...d, 조회스냅샷: 스냅샷 } })
+          onChange({
+            ...goal,
+            targetAmount: 금액,
+            source,
+            details: {
+              ...d,
+              지역: 스냅샷.지역,
+              단지: 스냅샷.단지,
+              전용면적: 스냅샷.전용면적,
+              법정동: 스냅샷.법정동 ?? '',
+              지번: 스냅샷.지번 ?? '',
+              단지주소: 스냅샷.주소,
+              조회개월: 스냅샷.개월수,
+              직거래포함: 스냅샷.직거래포함,
+              조회스냅샷: 스냅샷,
+            },
+          })
         }
         // 조회에서 고른 지역·단지·면적을 목표 상세에 그대로 반영한다 (입력 하나로 합침)
         onDetail={patch => setDetail(patch)}

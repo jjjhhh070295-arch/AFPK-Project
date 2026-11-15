@@ -142,20 +142,37 @@ describe('룰 자기 점검 — 나쁜 문구를 정말 잡는가', () => {
 describe('실거래가 조회 — 지역 미선택 안내', () => {
   const 소스 = 주석뗀소스(readFileSync(resolve(루트, 'components/portal/HousingLookup.tsx'), 'utf8'));
 
-  it('요청한 문구를 그대로 쓴다', () => {
-    expect(소스).toContain('먼저 지역(시·군·구)을 선택하면 단지명을 검색할 수 있어요.');
+  it('시도만 정해지면 시군구를 고르라고 안내한다', () => {
+    expect(소스).toContain('시·군·구를 선택해 주세요.');
   });
 
-  it('다른 보조 문구와 같은 스타일 클래스를 쓴다', () => {
-    const 줄 = 소스.split('\n').find(l => l.includes('먼저 지역(시·군·구)을 선택하면'));
+  it('안내 문구는 보조 문구 스타일로 보여 준다', () => {
+    const 줄 = 소스.split('\n').find(l => l.includes('sourceNote}>{안내}'));
     expect(줄).toBeDefined();
-    // g.muted(큰 회색 글씨)가 아니라 보조 문구용 클래스여야 한다
-    expect(줄).toContain('sourceNote');
     expect(줄).not.toContain('g.muted');
+  });
+
+  it('단지명 입력은 지역 선택 전에도 막지 않는다', () => {
+    expect(소스).not.toContain('먼저 지역을 골라 주세요');
+    expect(소스).toContain('단지명은 미리 입력할 수 있습니다.');
   });
 
   it('예전 개발자용 안내가 남아 있지 않다', () => {
     expect(소스).not.toContain('활용신청');
     expect(소스).not.toContain('VERIFICATION');
+    expect(소스).not.toContain('코드 5자리');
+  });
+});
+
+describe('상단 장식 제목', () => {
+  const 소스 = 주석뗀소스(readFileSync(resolve(루트, 'components/preview/PersonaPreview.tsx'), 'utf8'));
+
+  it('사용자 영역에 단계 제목을 반복해서 그리지 않는다', () => {
+    expect(소스).not.toContain('{meta.제목}');
+    expect(소스).not.toContain('고객과의 관계 정립');
+  });
+
+  it('화면 제목은 메뉴 이름을 쓴다', () => {
+    expect(소스).toContain('<h1>{meta.이름}</h1>');
   });
 });

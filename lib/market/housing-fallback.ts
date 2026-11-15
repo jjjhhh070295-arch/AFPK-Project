@@ -127,6 +127,16 @@ function 같은단지(거래: 실거래, 질의: string | undefined): boolean {
   return a === b;
 }
 
+/** 단지명이 같고, 주소를 골랐으면 그 법정동·지번까지 같다. */
+function 고른단지(거래: 실거래, 조건: 조회조건): boolean {
+  if (!같은단지(거래, 조건.단지)) return false;
+  const 동 = (조건.법정동 ?? '').trim();
+  const 번 = (조건.지번 ?? '').trim();
+  if (동 && (거래.법정동 ?? '').trim() !== 동) return false;
+  if (번 && (거래.지번 ?? '').trim() !== 번) return false;
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // 정제 — 직거래·이상치
 // ---------------------------------------------------------------------------
@@ -228,12 +238,12 @@ export function 단계일치(
 ): boolean {
   switch (tier) {
     case 'T1': {
-      if (!같은단지(거래, 조건.단지)) return false;
+      if (!고른단지(거래, 조건)) return false;
       if (면적 === null) return true;
       return 면적일치(거래.전용면적, 면적);
     }
     case 'T2': {
-      if (!같은단지(거래, 조건.단지)) return false;
+      if (!고른단지(거래, 조건)) return false;
       if (면적 === null) return true;
       // '같은 면적' — 단지 표기 차이(84.93 vs 84.97)를 감안해 ±1㎡ 로 본다.
       // T1 의 ±3% 보다 **좁다**: T2 는 기간을 넓히는 단계라 면적은 더 엄격히 본다.
@@ -241,7 +251,7 @@ export function 단계일치(
     }
     case 'T3': {
       // 같은 단지의 '다른' 면적 — 면적 조건을 걸지 않는다 (단가로 환산하므로).
-      return 같은단지(거래, 조건.단지) && 거래.전용면적 !== null && 거래.전용면적 > 0;
+      return 고른단지(거래, 조건) && 거래.전용면적 !== null && 거래.전용면적 > 0;
     }
     case 'T4': {
       if (기준거래 === null) return false;
@@ -271,7 +281,7 @@ export function 단계일치(
 /** 목표 단지의 법정동·건축연도 — T4·T5 의 비교 기준. */
 export function 기준거래찾기(거래들: 실거래[], 조건: 조회조건): { 법정동: string; 건축연도: number | null } | null {
   if (!단지있음(조건)) return null;
-  const 그단지 = 거래들.filter(t => 같은단지(t, 조건.단지));
+  const 그단지 = 거래들.filter(t => 고른단지(t, 조건));
   if (그단지.length === 0) return null;
   // 가장 최근 거래를 기준으로 삼는다.
   const 최근 = [...그단지].sort((a, b) => b.거래일.localeCompare(a.거래일))[0]!;

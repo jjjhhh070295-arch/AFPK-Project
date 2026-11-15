@@ -104,7 +104,6 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
             나의 재무계획 <span>/</span> <b>{meta.이름}</b>
           </div>
           <div className={s.account}>
-            <span>{meta.제목}</span>
             <i>{client.name.slice(0,1)}</i>
             <b>
               {client.name}<small>{client.id}</small>
@@ -126,7 +125,7 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
           <div className={s.title}>
             <div>
               <span className={s.eyebrow}>{meta.eyebrow}</span>
-              <h1>{meta.제목}</h1>
+              <h1>{meta.이름}</h1>
               <p>{meta.부제}</p>
             </div>
             {/* A3: 「결혼 준비기」 고정 문구를 없애고 저장된 가구에서 조립한다. */}

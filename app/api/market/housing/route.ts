@@ -23,7 +23,6 @@ import {
   MOLIT_ENDPOINT,
   MOLIT_GUIDE_URL,
   MOLIT_SOURCE_LABEL,
-  거래목록파싱,
   결과만들기,
   상한,
   응답오류판정,
@@ -32,6 +31,8 @@ import {
   조건검증,
   전체건수,
   포털오류메시지,
+  포털오류종류,
+  type 조회오류종류,
   type 실거래,
   type 조회결과,
   type 조회조건,
@@ -45,7 +46,6 @@ import {
   type 단계결과,
   type 등급결과,
 } from '@/lib/market/housing-fallback';
-import { fixtureXml } from '@/lib/market/housing-fixture';
 import { PortalError, 월가져오기, 요청시간제한 } from '@/lib/market/molit-source';
 import {
   TTL캐시,
@@ -78,8 +78,8 @@ import {
 export const dynamic = 'force-dynamic';
 
 
-function 오류(상태: number, 메시지: string, 안내?: string) {
-  return Response.json({ 오류: 메시지, ...(안내 ? { 안내 } : {}) }, { status: 상태 });
+function 오류(상태: number, 메시지: string, 종류: 조회오류종류, 안내?: string) {
+  return Response.json({ 오류: 메시지, 종류, ...(안내 ? { 안내 } : {}) }, { status: 상태 });
 }
 
 // ---------------------------------------------------------------------------
@@ -95,7 +95,8 @@ const 폴백캐시 = new Map<string, 폴백항목<Record<string, unknown>>>();
 function 조건키(조건: 조회조건, 직거래제외: boolean): string {
   return JSON.stringify([
     조건.지역코드, 조건.종료월, 조건.개월수,
-    조건.단지 ?? '', 조건.전용면적최소 ?? '', 조건.전용면적최대 ?? '', 직거래제외,
+    조건.단지 ?? '', 조건.법정동 ?? '', 조건.지번 ?? '',
+    조건.전용면적최소 ?? '', 조건.전용면적최대 ?? '', 직거래제외,
   ]);
 }
 
@@ -232,12 +233,12 @@ function 보정필요(단계: 단계결과, 기준월: string): boolean {
 export async function GET(request: NextRequest) {
   // 로그인한 플래너만 조회한다 — 공개 프록시가 되어 인증키 할당량이 소모되지 않게.
   if (!(await getSession())) {
-    return 오류(401, '로그인이 필요합니다. 다시 로그인한 뒤 조회해 주세요.');
+    return 오류(401, '로그인이 필요합니다. 다시 로그인한 뒤 조회해 주세요.', '로그인');
   }
 
   const q = Object.fromEntries(request.nextUrl.searchParams.entries());
   const 검증 = 조건검증(q);
-  if (!검증.ok) return 오류(400, 검증.메시지);
+  if (!검증.ok) return 오류(400, 검증.메시지, '장애');
   const { 조건 } = 검증;
 
   // 직거래 제외는 기본 켬. ?직거래=포함 또는 ?includeDirect=1 로 끌 수 있다.
@@ -245,28 +246,16 @@ export async function GET(request: NextRequest) {
   const 직거래제외 = !(직거래값 === '포함' || 직거래값 === '1' || 직거래값 === 'true');
 
   const 키 = process.env.MOLIT_REAL_ESTATE_API_KEY?.trim();
-  const 개발모드 = process.env.NODE_ENV !== 'production';
   const 기준월 = 이번달();
   const 폴백키 = 조건키(조건, 직거래제외);
 
-  // 인증키가 없을 때: 개발 모드에서만 fixture 를 쓰고 「데모 데이터」로 표시한다.
+  // 키가 없으면 데모 가격을 내려주지 않는다. 개발 모드도 같다.
   if (!키) {
-    if (!개발모드) {
-      return 오류(
-        503,
-        '실거래가 조회 설정이 아직 끝나지 않았습니다.',
-        // 필요한 설정은 docs/VERIFICATION.md 10.3 과 .env.example 에 적어 두었다.
-        '금액을 직접 입력하면 설계를 이어갈 수 있습니다. 조회 설정은 관리자에게 문의해 주세요.',
-      );
-    }
-    const 거래들 = 거래목록파싱(fixtureXml());
-    return Response.json(
-      응답만들기({
-        거래들, 조건, 직거래제외, 기준월, 데모: true, 잘림: false, 캐시: false,
-        보정: 보정생략([], 기준월, '개발용 데모 데이터에는 시점 보정을 적용하지 않습니다.'),
-        출처: '개발용 데모 데이터 (실제 시세가 아닙니다)',
-        가져온개월: 조건.개월수,
-      }),
+    return 오류(
+      503,
+      '조회에 실패했습니다. 다시 시도해 주세요.',
+      '설정',
+      '실거래가 조회 설정이 아직 끝나지 않았습니다. 금액을 직접 입력하면 설계를 이어갈 수 있습니다.',
     );
   }
 
@@ -307,11 +296,13 @@ export async function GET(request: NextRequest) {
     if (폴백쓸수있나(폴백)) {
       return Response.json({ ...폴백!.본문, 캐시: true, 폴백: 폴백메타만들기(폴백!) });
     }
-    if (e instanceof PortalError) return 오류(502, 포털오류메시지(e.코드, e.원문), 수동안내());
-    if (e instanceof Error && e.name === 'AbortError') {
-      return 오류(504, '실거래가 조회 응답이 늦어 멈췄습니다. 조회 기간을 줄이고 다시 시도해 주세요.', 수동안내());
+    if (e instanceof PortalError) {
+      return 오류(502, '조회에 실패했습니다. 다시 시도해 주세요.', 포털오류종류(e.코드), 포털오류메시지(e.코드, e.원문));
     }
-    return 오류(502, '실거래가를 불러오지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.', 수동안내());
+    if (e instanceof Error && e.name === 'AbortError') {
+      return 오류(504, '조회에 실패했습니다. 다시 시도해 주세요.', '장애', '응답이 늦어 멈췄습니다. 조회 기간을 줄이고 다시 시도해 주세요.');
+    }
+    return 오류(502, '조회에 실패했습니다. 다시 시도해 주세요.', '장애', 수동안내());
   }
 
   // --- 시점 보정 ---

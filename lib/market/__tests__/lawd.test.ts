@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { 시군구목록, 시군구이름, 시군구찾기, 전체이름 } from '../lawd';
+import { 시군구목록, 시군구이름, 시군구찾기, 지역해석, 전체이름 } from '../lawd';
 import {
   PRESALE_ENV,
   manualProvider,
@@ -96,8 +96,41 @@ describe('시군구 찾기', () => {
     expect(시군구찾기('   ')).toEqual([]);
   });
 
+  it('서울과 서울특별시는 같은 시도로 복원된다', () => {
+    expect(지역해석('서울')).toEqual({ 종류: '시도', 시도: '서울특별시' });
+    expect(지역해석('서울특별시')).toEqual({ 종류: '시도', 시도: '서울특별시' });
+    expect(지역해석('서울 용산구')).toMatchObject({ 종류: '시군구', 항목: { 코드: '11170' } });
+    expect(지역해석('서울특별시 용산구')).toMatchObject({ 종류: '시군구', 항목: { 코드: '11170' } });
+  });
+
+  it('중구는 여러 곳으로 돌려주고 하나를 고르지 않는다', () => {
+    const 해석 = 지역해석('중구');
+    expect(해석.종류).toBe('여러곳');
+    if (해석.종류 !== '여러곳') return;
+    expect(해석.항목들.length).toBeGreaterThan(1);
+    expect(new Set(해석.항목들.map(s => s.시도)).size).toBeGreaterThan(1);
+  });
+
   it('없는 이름은 빈 결과', () => {
     expect(시군구찾기('없는구없는동')).toEqual([]);
+  });
+
+  it('정식 시도명과 약칭은 같은 시군구다', () => {
+    expect(시군구찾기('서울 용산구').map(s => s.코드)).toEqual(['11170']);
+    expect(시군구찾기('서울특별시 용산구').map(s => s.코드)).toEqual(['11170']);
+    expect(시군구찾기('서울특별시용산구').map(s => s.코드)).toEqual(['11170']);
+    expect(시군구찾기('  서울시 용산구  ').map(s => s.코드)).toEqual(['11170']);
+  });
+
+  it('시도만 적으면 시군구를 임의로 고르지 않는다', () => {
+    expect(시군구찾기('서울')).toEqual([]);
+    expect(시군구찾기('서울특별시')).toEqual([]);
+    expect(시군구찾기('서울시')).toEqual([]);
+  });
+
+  it('경기 광주시는 광주광역시와 섞지 않는다', () => {
+    expect(시군구찾기('광주시').map(s => s.코드)).toEqual(['41610']);
+    expect(시군구찾기('광주 동구').map(s => s.코드)).toEqual(['29110']);
   });
 
   it('표기용 이름은 시도 약칭을 쓴다', () => {

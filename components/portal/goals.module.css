@@ -348,6 +348,7 @@
 }
 .chip:hover { border-color: #2b55b8; color: #2b55b8; }
 .chip small { color: #8795a8; font-weight: 500; font-size: 10px; }
+.chip[data-on='true'] { border-color: #3269ed; background: #f7faff; color: #2b55b8; }
 
 .checkRow {
   display: flex;

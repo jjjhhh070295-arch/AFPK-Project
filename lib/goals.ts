@@ -69,6 +69,13 @@ export type HousingDetails = {
   단지: string;
   전용면적: number | null;
   거래유형: '매매' | '전세' | '월세';
+  /** 고른 단지를 같은 이름과 구분하는 주소. 직접 입력이면 빈 값. */
+  법정동?: string;
+  지번?: string;
+  단지주소?: string;
+  /** 실거래 조회에 쓴 기간·직거래 포함. 저장 후 다시 열 때 같은 조건으로 맞춘다. */
+  조회개월?: number;
+  직거래포함?: boolean;
   조회스냅샷?: HousingLookupSnapshot | null;
 };
 
@@ -77,6 +84,8 @@ export type HousingLookupSnapshot = {
   지역: string;
   단지: string;
   주소: string;
+  법정동?: string;
+  지번?: string;
   전용면적: number | null;
   금액: number;
   기준: string;
@@ -86,6 +95,8 @@ export type HousingLookupSnapshot = {
   표본수: number;
   조회시각: string;
   보정기준월: string | null;
+  개월수?: number;
+  직거래포함?: boolean;
 };
 
 /** 자동차 구매 */

@@ -66,6 +66,9 @@ export type 조회조건 = {
   /** 끝 계약월 'YYYYMM'. 비우면 현재 월 */
   종료월: string;
   단지?: string;
+  /** 같은 이름의 다른 단지를 가를 때 쓴다. 비어 있으면 이름으로만 본다. */
+  법정동?: string;
+  지번?: string;
   전용면적최소?: number;
   전용면적최대?: number;
 };
@@ -203,6 +206,11 @@ export function 조건검증(raw: Record<string, string | undefined>, now: Date 
   const 단지 = (raw.단지 ?? raw.aptNm ?? '').trim();
   if (단지.length > 60) return { ok: false, 메시지: '단지명이 너무 깁니다.' };
 
+  const 법정동 = (raw.법정동 ?? raw.umdNm ?? '').trim();
+  const 지번 = (raw.지번 ?? raw.jibun ?? '').trim();
+  if (법정동.length > 40) return { ok: false, 메시지: '법정동이 너무 깁니다.' };
+  if (지번.length > 40) return { ok: false, 메시지: '지번이 너무 깁니다.' };
+
   const 면적 = (key: 'areaMin' | 'areaMax', ko: '전용면적최소' | '전용면적최대'): number | undefined | null => {
     const v = (raw[ko] ?? raw[key] ?? '').trim();
     if (v === '') return undefined;
@@ -226,6 +234,8 @@ export function 조건검증(raw: Record<string, string | undefined>, now: Date 
       개월수,
       종료월,
       ...(단지 ? { 단지 } : {}),
+      ...(법정동 ? { 법정동 } : {}),
+      ...(지번 ? { 지번 } : {}),
       ...(최소 !== undefined ? { 전용면적최소: 최소 } : {}),
       ...(최대 !== undefined ? { 전용면적최대: 최대 } : {}),
     },
@@ -384,13 +394,23 @@ function 기간표기(조건: 조회조건): string {
   return 처음 && 마지막 ? `${f(처음)} ~ ${f(마지막)}` : '';
 }
 
-/** 조건에 정확히 맞는 거래인지 — 단지명 완전 일치, 전용면적 구간 포함 */
+/** 고른 단지의 주소가 있으면 그 주소만 맞다. 비어 있으면 주소를 따지지 않는다. */
+export function 지정주소인가(거래: 실거래, 조건: 조회조건): boolean {
+  const 동 = (조건.법정동 ?? '').trim();
+  const 번 = (조건.지번 ?? '').trim();
+  if (동 && (거래.법정동 ?? '').trim() !== 동) return false;
+  if (번 && (거래.지번 ?? '').trim() !== 번) return false;
+  return true;
+}
+
+/** 조건에 정확히 맞는 거래인지 — 단지명 완전 일치, 고른 주소, 전용면적 구간 포함 */
 export function 조건일치(거래: 실거래, 조건: 조회조건): boolean {
   if (조건.단지) {
     const a = 거래.단지.replace(/\s/g, '');
     const b = 조건.단지.replace(/\s/g, '');
     if (a !== b) return false;
   }
+  if (!지정주소인가(거래, 조건)) return false;
   if (조건.전용면적최소 !== undefined) {
     if (거래.전용면적 === null || 거래.전용면적 < 조건.전용면적최소) return false;
   }
@@ -455,6 +475,8 @@ export function 대표금액(결과: 조회결과): number | null {
 export function 조건식별(조건: {
   지역코드: string;
   단지?: string;
+  법정동?: string;
+  지번?: string;
   전용면적최소?: number;
   전용면적최대?: number;
   개월수: number;
@@ -468,5 +490,17 @@ export function 조건식별(조건: {
     수(조건.전용면적최대),
     조건.개월수,
     조건.직거래제외 === false ? '직거래포함' : '직거래제외',
+    (조건.법정동 ?? '').trim(),
+    (조건.지번 ?? '').trim(),
   ].join('|');
+}
+
+/** 조회가 왜 실패했는지. 화면은 이 값으로 거래 없음·인증·한도·장애를 가른다. */
+export type 조회오류종류 = '로그인' | '인증' | '한도' | '설정' | '장애';
+
+/** 공공데이터포털 오류 코드를 화면 구분으로 바꾼다. */
+export function 포털오류종류(코드: string): 조회오류종류 {
+  if (코드 === '22') return '한도';
+  if (코드 === '20' || 코드 === '30' || 코드 === '31') return '인증';
+  return '장애';
 }
