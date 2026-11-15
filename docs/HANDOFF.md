@@ -146,7 +146,7 @@
 | 만원 입력 계약 (80.7 → 807,000) | `lib/money.ts`, `components/ui/MoneyInput.tsx` |
 | 공유 등록·수정 폼 | `components/portal/HouseholdForm.tsx` |
 | 단지명 자동완성 | `app/api/market/apartments/route.ts` |
-| 계산 가능한 FAQ 6개 | `lib/household/faq.ts` |
+| 계산 가능한 FAQ 5개 | `lib/household/faq.ts` |
 | AI 사실 목록·대상 검증 | `lib/advisor-facts.ts` |
 | 검수 가구 T1~T8 (테스트 전용) | `lib/__tests__/fixtures/households.ts` |
 
