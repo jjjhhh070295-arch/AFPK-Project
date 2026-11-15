@@ -40,7 +40,7 @@ export default function Report() {
     {
       n: "03",
       t: "선택한 주거 계획",
-      d: `${selected}안을 설계안으로 선택했습니다. 보증금 ${formatKRW(조달.필요액)}, 주 대출 ${formatKRW(조달.주대출실행액)}${조달.신용대출 > 0 ? `, 신용대출 ${formatKRW(조달.신용대출)}` : ""}. 결혼 첫해 월 주거비·상환 ${formatMan(조달.월주거비합계)}으로 세후 월소득의 ${formatPct(조달.세후월소득대비)}입니다. 10년 중 최저 월 여유는 ${sc.최저연도}년 ${formatMan(sc.최저월여유)}, 10년 누적 여유는 ${formatKRW(sc.최종누적여유)}입니다. 통합 실행가능성 판정은 「${판정라벨[plan.feasibility.선택판정.종합]}」입니다 — ${plan.feasibility.선택판정.이유.join(" ")}${plan.feasibility.재검토필요 ? " 이 안은 실행안으로 확정할 수 없어 재검토가 필요합니다." : ""}`,
+      d: `${selected}안을 설계안으로 선택했습니다. 보증금 ${formatKRW(조달.필요액)}, 주 대출 ${formatKRW(조달.주대출실행액)}${조달.신용대출 > 0 ? `, 신용대출 ${formatKRW(조달.신용대출)}` : ""}. 결혼 첫해 월 주거비·상환 ${formatMan(조달.월주거비합계)}으로 세후 월소득의 ${formatPct(조달.세후월소득대비)}입니다. 10년 중 최저 월 여유는 ${sc.최저연도}년 ${formatMan(sc.최저월여유)}, 10년 끝 누적 여유는 ${formatKRW(sc.최종누적여유)}입니다. 통합 실행가능성 판정은 「${판정라벨[plan.feasibility.선택판정.종합]}」입니다 — ${plan.feasibility.선택판정.이유.join(" ")}${plan.feasibility.재검토필요 ? " 이 안은 실행안으로 확정할 수 없어 재검토가 필요합니다." : ""}`,
     },
     {
       n: "04",

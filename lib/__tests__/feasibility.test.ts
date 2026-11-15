@@ -21,6 +21,7 @@ import { 빈가구 } from '../household/blank';
 import { defaultGoals } from '../goals';
 import { defaultSettings, sampleClient } from '../plan';
 import { 현금흐름 } from '../calc/cashflow';
+import { formatKRW } from '../format';
 import { 주거조달 } from '../calc/housing';
 import { T1, T2, T3, T8 } from './fixtures/households';
 import type { HouseholdPlanInput } from '../household/types';
@@ -62,20 +63,49 @@ describe('김OO 부부 — 주거안별 종합 판정', () => {
     expect(v.이유.join(' ')).toContain('비상자금');
   });
 
-  it('반전세는 「입력한 조건에서 유지 가능」이고 적자 연도는 비상자금 전제로 밝힌다', () => {
+  it('반전세는 「입력한 조건에서 유지 가능」이고 적자 연도를 어떻게 메우는지 밝힌다', () => {
     const v = plan.feasibility.시나리오['반전세'];
     expect(v.종합).toBe<판정코드>('유지가능');
     expect(v.실행가능).toBe(true);
     expect(v.C!.적자연도).toEqual([2029, 2031]);
-    expect(v.C!.비상자금의존).toBe(true);
-    expect(v.이유.join(' ')).toContain('비상자금과 흑자 연도의 여유로 메우는 전제');
+    expect(v.C!.흑자연도의존).toBe(true);
+    // 최저 누적 +2,795만은 유보 비상자금 1,000만을 빼도 0 이상이다 → 비상자금을 쓰지 않는다
+    expect(v.C!.비상자금필요).toBe(false);
+    expect(v.이유.join(' ')).toContain('앞선 흑자 연도의 여유로 메우며, 유보한 비상자금은 쓰지 않습니다');
+    expect(v.이유.join(' ')).not.toContain('비상자금과 앞선 흑자 연도의 여유로 메우는 전제');
+  });
+
+  it('비상자금을 실제로 써야 할 때만 비상자금을 언급한다', () => {
+    /*
+     * 비상자금 유보액을 올려도 판정은 달라지지 않는다 — 누적 잔액에 그 금액이 그대로
+     * 더해지기 때문이다. 비상자금을 쓰게 되는 것은 **흑자 연도의 여유만으로 적자를
+     * 못 메울 때**다. 양육비를 월 130만으로 올리면 그 상태가 된다.
+     */
+    const 빡빡한가구 = householdFromPersona({ ...defaultInput, 자녀월양육비: 1_300_000 });
+    const v = 판정(빡빡한가구, '반전세');
+    expect(v.C!.최저누적).toBeLessThan(10_000_000); // 유보 비상자금보다 적다
+    expect(v.C!.비상자금필요).toBe(true);
+    expect(v.이유.join(' ')).toContain('유보한 비상자금과 앞선 흑자 연도의 여유로 메우는 전제');
+  });
+
+  it('카드에 쓰는 최저 누적 금액과 판정 이유의 금액이 같다', () => {
+    for (const key of ['전세', '반전세', '월세'] as const) {
+      const v = plan.feasibility.시나리오[key];
+      const 누적 = v.C!.최저누적;
+      const 글 = v.이유.join(' ');
+      // 예산 초과 안은 「비상자금까지 써도 X 모자랍니다」로, 유지 가능 안은
+      // 「최저 누적 여유는 X 입니다」로 **같은 값**을 적는다.
+      expect(글, key).toContain(formatKRW(Math.abs(누적)).replace('−', ''));
+      expect(글, key).toContain(String(v.C!.최저누적연도));
+    }
   });
 
   it('월세는 적자 연도 없이 유지 가능하다', () => {
     const v = plan.feasibility.시나리오['월세'];
     expect(v.종합).toBe<판정코드>('유지가능');
     expect(v.C!.적자연도).toEqual([]);
-    expect(v.C!.비상자금의존).toBe(false);
+    expect(v.C!.흑자연도의존).toBe(false);
+    expect(v.C!.비상자금필요).toBe(false);
   });
 
   it('매수는 「자금 부족」이고 부족액을 금액으로 적는다', () => {
