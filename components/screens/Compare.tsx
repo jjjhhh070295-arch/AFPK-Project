@@ -155,8 +155,14 @@ export default function Compare() {
                     "만기에 돌려줘야 하는 대출 원금",
                     h.key === "매수" ? "원리금에 포함" : h.주대출실행액 > 0 ? formatKRW(h.주대출실행액) : "없음",
                   ],
-                  ["계약 만기에 돌려받는 보증금", h.key === "월세" ? formatKRW(h.필요액) : formatKRW(h.필요액)],
-                  ["10년 누적 여유", sc ? formatKRW(sc.최종누적여유) : "—"],
+                  // 매수는 돌려받는 보증금이 없다 — 매수대금이지 보증금이 아니다
+                  ["계약 만기에 돌려받는 보증금", h.key === "매수" ? "해당 없음 (매수)" : formatKRW(h.필요액)],
+                  // 판정 이유와 같은 값을 쓴다 — 두 숫자가 달라 보이지 않게
+                  [
+                    "10년 중 최저 누적 여유",
+                    v.C ? `${formatKRW(v.C.최저누적)} (${v.C.최저누적연도}년)` : "—",
+                  ],
+                  ["10년 끝 누적 여유", sc ? formatKRW(sc.최종누적여유) : "—"],
                 ] as [string, string][]
               ).map(([k, val]) => (
                 <div className={s.detail} key={k}>
