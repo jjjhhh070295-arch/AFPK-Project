@@ -59,6 +59,12 @@ export default function IncomeAdjust() {
 
   const 부부 = 상태.모드 === "합산";
   const 최대 = Math.max(200_000_000, 상태.합산세전 * 2);
+  const 출처글: Record<소득칸["출처"], string> = {
+    직접입력: "직접입력",
+    추정: "추정",
+    미입력: "실제 미입력",
+    영: "0원",
+  };
 
   return (
     <section className={s.panel}>
@@ -71,10 +77,12 @@ export default function IncomeAdjust() {
       </Heading>
 
       <p className={s.note} style={{ marginBottom: 14 }}>
-        {부부
-          ? "합산 세전 연봉을 움직이면 기존 각자 세전 비율로 변경분을 배분합니다. 한 명이 0원이면 0원을 유지합니다."
-          : "본인 세전 연봉을 기준으로 조정합니다."}
-        <InfoTip label="세전 금액은 연봉·대출 한도·DSR 계산에 쓰고, 현금흐름은 실수령액으로 계산합니다." />
+        {상태.슬라이더안내
+          ? 상태.슬라이더안내
+          : 부부
+            ? "합산 세전 연봉을 움직이면 기존 각자 세전 비율로 변경분을 배분합니다. 한 명이 0원이면 0원을 유지합니다. 화면에 보인 합산은 두 사람 연봉의 합입니다."
+            : "본인 세전 연봉을 기준으로 조정합니다."}
+        <InfoTip label="세전 금액은 연봉·대출 한도·DSR 계산에 쓰고, 현금흐름은 실수령액으로 계산합니다. 교사 호봉 소득은 추정입니다." />
       </p>
 
       <div className={u.slider}>
@@ -89,7 +97,7 @@ export default function IncomeAdjust() {
           max={최대}
           step={1_000_000}
           value={상태.합산세전}
-          disabled={readOnly}
+          disabled={readOnly || !상태.합산슬라이더}
           onChange={e => {
             const r = 합산배분(상태.칸, Number(e.target.value));
             적용(r.칸, r.설명, r.주의);
@@ -101,18 +109,24 @@ export default function IncomeAdjust() {
         {상태.칸.map(c => (
           <div key={c.memberId}>
             <span className={s.eyebrow}>{c.표시명}</span>
-            <h3>{c.세전 === null ? "미입력" : 만원라벨(c.세전, "연")}</h3>
+            <h3>{c.출처 === "미입력" ? "실제 미입력" : c.출처 === "영" ? "0원" : 만원라벨(c.세전, "연")}</h3>
             <p>
-              실수령 {c.세후 === null ? "미입력" : 만원라벨(c.세후, "연")}
+              실수령 {c.세후 === null ? "실제 미입력" : c.출처 === "영" ? "0원" : 만원라벨(c.세후, "연")}
+              <span className={s.badge} style={{ marginLeft: 6 }}>{출처글[c.출처]}</span>
               {c.비례추정 && <span className={s.badge} style={{ marginLeft: 6 }}>비례 추정</span>}
             </p>
+            {c.근거 && <p className={s.note}>{c.근거}</p>}
           </div>
         ))}
       </div>
 
       {열림 && !readOnly && (
         <div style={{ marginTop: 18, display: "grid", gap: 16 }}>
-          {상태.칸.map(c => (
+          {상태.칸.map(c => c.저장 === false ? (
+            <p key={c.memberId} className={s.note}>
+              {c.표시명}은 {출처글[c.출처]}입니다. {c.근거} 이 화면의 연봉 슬라이더로는 바꾸지 않습니다.
+            </p>
+          ) : (
             <div key={c.memberId} className={u.slider}>
               <div>
                 <label>{c.표시명} 세전</label>

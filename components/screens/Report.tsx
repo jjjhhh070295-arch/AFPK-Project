@@ -220,7 +220,11 @@ export default function Report() {
       <section className={s.panel}>
         <Heading
           tag="ALLOCATION"
-          title={배분리포트.적용됨 ? "자산배분 — 최종 조정안" : "자산배분 — 추천안 (아직 적용하지 않음)"}
+          title={
+            배분.달성 === "모두달성"
+              ? (배분리포트.적용됨 ? "자산배분 — 최종 조정안" : "자산배분 — 목표를 채우는 배정")
+              : "자산배분 — 현재 조건의 배정 (전체 목표 달성 아님)"
+          }
         >
           <span className={s.muted}>
             {배분리포트.적용됨 && 배분리포트.적용시각
@@ -228,6 +232,10 @@ export default function Report() {
               : "적용 전이라 노후·현금흐름 결과에는 반영되지 않았습니다"}
           </span>
         </Heading>
+        <p className={s.muted}>
+          {배분.달성설명} 내 집 마련 자금은 일반 투자금과 따로 운용하고, 목표시점 원금
+          {배분.주택운용.원금준비금 === null ? "은 목표일이 있어야 계산합니다." : ` ${formatKRW(배분.주택운용.원금준비금)}을 인출하는 것으로 봅니다. 이 금액을 노후자산에 다시 넣지 않습니다.`}
+        </p>
         <div className={s.table}>
           <table>
             <thead>
@@ -235,7 +243,7 @@ export default function Report() {
                 <th>목표</th>
                 <th>추천 월 금액</th>
                 <th>최종 조정안</th>
-                <th>목표 대비 부족</th>
+                <th>월 적립 부족액</th>
               </tr>
             </thead>
             <tbody>

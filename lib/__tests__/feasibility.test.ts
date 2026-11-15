@@ -411,10 +411,10 @@ describe('4절 — 카드 월 부담 = 현금흐름 첫해 월 부담', () => {
     });
   }
 
-  it('소득 대비 비율은 2026년 세후 월소득 기준임을 밝힌다', () => {
+  it('소득 대비 비율은 설계 시작 연도의 세후 월소득 기준이다', () => {
     const plan = 계산(고객.household);
     const v = plan.feasibility.시나리오['반전세'];
-    expect(v.C!.세후월소득).toBe(6_942_538);
+    expect(v.C!.세후월소득).toBe(plan.allocation.보기.예산.세후월소득);
     expect(v.C!.소득대비).toBeCloseTo(v.C!.월주거비 / v.C!.세후월소득, 10);
   });
 });

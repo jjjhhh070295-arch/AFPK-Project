@@ -180,14 +180,19 @@ export default function Compare() {
                 <span
                   className={s.badge}
                   style={{
-                    background: 판정색[판정수준[v.종합]].배경,
-                    color: 판정색[판정수준[v.종합]].글자,
+                    background: 판정색[v.C?.비상자금필요 ? "확인" : 판정수준[v.종합]].배경,
+                    color: 판정색[v.C?.비상자금필요 ? "확인" : 판정수준[v.종합]].글자,
                     fontWeight: 700,
                   }}
                 >
-                  {판정라벨[v.종합]}
+                  현재 주거안 · {판정라벨[v.종합]}
                 </span>
               </p>
+              {v.C?.비상자금필요 && (
+                <p className={s.note}>
+                  {v.C.적자연도.join("·")}년 월 현금흐름이 적자이고, 보유 비상자금으로 그 적자를 메웁니다. 비상자금 확보로 보지 않습니다.
+                </p>
+              )}
               <p className={s.note} style={{ marginBottom: 12 }}>
                 {v.이유.map((줄, i) => (
                   <span key={i} style={{ display: "block", marginBottom: 4 }}>

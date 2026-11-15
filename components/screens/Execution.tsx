@@ -148,7 +148,8 @@ export default function Execution() {
               ["주 대출 실행액", formatKRW(조달.주대출실행액)],
               ["신용대출", formatKRW(조달.신용대출)],
               ["첫해 월 부담", formatMan(조달.월주거비합계)],
-              ["실행가능성 판정", 판정라벨[plan.feasibility.선택판정.종합]],
+              ["현재 주거안 유지", 판정라벨[plan.feasibility.선택판정.종합]],
+              ["전체 재무목표", plan.allocation.보기.달성설명],
               ["조달 시나리오 판정", 조달.판정],
             ] as [string, string][]
           ).map(([k, v]) => (

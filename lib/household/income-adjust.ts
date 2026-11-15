@@ -10,7 +10,12 @@
  * - 세전액이 없으면 **슬라이더를 만들지 않는다.**
  */
 
+import { 아내세후, 남편세후 } from '../calc/income';
+import { personaFromHousehold } from './project';
 import { 구성원연세전, 구성원연실수령, 배우자, 본인, 솔로인가, type HouseholdPlanInput, type Member } from './types';
+
+/** 화면에 보이는 소득이 어디서 왔는지. 근거 없는 금액은 만들지 않는다. */
+export type 소득출처 = '직접입력' | '추정' | '미입력' | '영';
 
 export type 소득칸 = {
   memberId: string;
@@ -22,22 +27,85 @@ export type 소득칸 = {
   세후: number | null;
   /** 세후를 세전 비율로 근사했는지 */
   비례추정: boolean;
+  출처: 소득출처;
+  /** 추정일 때 계산 근거. 없으면 null */
+  근거: string | null;
+  /** false면 호봉표처럼 이 화면에서 금액을 덮어쓰지 않는다 */
+  저장: boolean;
 };
 
 export type 소득조정상태 =
   | { 상태: '슬라이더없음'; 사유: string; 칸: 소득칸[] }
   | { 상태: '합산0'; 사유: string; 칸: 소득칸[] }
-  | { 상태: '가능'; 합산세전: number; 합산세후: number | null; 칸: 소득칸[]; 모드: '본인' | '합산' };
+  | {
+      상태: '가능';
+      합산세전: number;
+      합산세후: number | null;
+      칸: 소득칸[];
+      모드: '본인' | '합산';
+      /** 교사 호봉 추정처럼 한 사람의 산식이 고정이면 합산 슬라이더를 움직이지 않는다. */
+      합산슬라이더: boolean;
+      슬라이더안내: string | null;
+    };
 
-export function 소득칸만들기(h: HouseholdPlanInput, 연도 = h.설계시작연도): 소득칸[] {
-  return h.members.map(m => ({
+function 칸기본(
+  m: Member,
+  세전: number | null,
+  세후: number | null,
+  출처: 소득출처,
+  근거: string | null,
+  비례추정: boolean,
+  저장 = true,
+): 소득칸 {
+  return {
     memberId: m.memberId,
     표시명: m.표시명,
     관계: m.관계,
-    세전: 구성원연세전(m, 연도),
-    세후: 구성원연실수령(m, 연도),
-    비례추정: m.incomes.some(e => e.비례추정),
-  }));
+    세전,
+    세후,
+    비례추정,
+    출처,
+    근거,
+    저장,
+  };
+}
+
+export function 소득칸만들기(h: HouseholdPlanInput, 연도 = h.설계시작연도): 소득칸[] {
+  const 엔진 = personaFromHousehold(h);
+  const 본인세후 = 남편세후(엔진, 연도);
+  const 배우자세후 = 솔로인가(h) ? null : 아내세후(엔진, 연도);
+
+  return h.members.map(m => {
+    const 교원 = m.교원상세;
+    const 교원근거 = 교원 && 교원.호봉 !== null && 교원.임용연도 !== null;
+    if (m.관계 === '배우자' && 교원근거 && 배우자세후) {
+      return 칸기본(
+        m,
+        Math.round(배우자세후.세전),
+        Math.round(배우자세후.세후),
+        '추정',
+        `교원 ${교원!.호봉}호봉·수당표로 추정한 소득입니다. 확정 급여가 아닙니다.`,
+        false,
+        false,
+      );
+    }
+    if (m.관계 === '본인' && m.임금곡선) {
+      return 칸기본(
+        m,
+        Math.round(본인세후.세전),
+        Math.round(본인세후.세후),
+        '추정',
+        '입력한 세전 연봉에 임금 통계 곡선을 적용하고 세후는 과세 가정으로 계산했습니다. 확정 실수령이 아닙니다.',
+        false,
+        true,
+      );
+    }
+    const 세전 = 구성원연세전(m, 연도);
+    const 세후 = 구성원연실수령(m, 연도);
+    if (세전 === null && 세후 === null) return 칸기본(m, null, null, '미입력', null, false);
+    if ((세전 ?? 0) === 0 && (세후 ?? 0) === 0) return 칸기본(m, 0, 세후 ?? 0, '영', null, false);
+    return 칸기본(m, 세전, 세후, '직접입력', null, m.incomes.some(e => e.비례추정));
+  });
 }
 
 /** 조정 화면의 상태를 판단한다. */
@@ -58,6 +126,10 @@ export function 소득조정읽기(h: HouseholdPlanInput, 연도 = h.설계시�
     합산세후: 세후들.every(v => v === null) ? null : 세후들.reduce<number>((s, v) => s + (v ?? 0), 0),
     칸,
     모드: 솔로인가(h) ? '본인' : '합산',
+    합산슬라이더: !칸.some(c => c.저장 === false),
+    슬라이더안내: 칸.some(c => c.저장 === false)
+      ? '배우자 소득은 교원 호봉·수당 추정이라 합산 슬라이더로 나누지 않습니다. 합산 금액은 화면에 보인 두 사람의 합입니다. 본인 연봉은 각자 조정하고, 교사 소득은 호봉을 바꿔 주세요.'
+      : null,
   };
 }
 
@@ -74,6 +146,13 @@ export type 배분결과 = {
  * 세후는 각자의 기존 세후/세전 비율을 그대로 적용한 **근사**다 (비례 추정).
  */
 export function 합산배분(칸: 소득칸[], 새합산: number): 배분결과 {
+  if (칸.some(c => c.저장 === false)) {
+    return {
+      칸,
+      설명: '호봉·수당으로 추정한 소득이 있어 합산을 비율로 다시 나누지 않았습니다.',
+      주의: ['각자 소득을 조정해 주세요. 교사 소득은 호봉을 바꾸면 함께 바뀝니다.'],
+    };
+  }
   const 현재합산 = 칸.reduce((s, c) => s + (c.세전 ?? 0), 0);
   const 주의: string[] = [];
   if (현재합산 <= 0) {
@@ -118,6 +197,10 @@ export function 합산배분(칸: 소득칸[], 새합산: number): 배분결과 
 /** 한 사람의 세전만 바꾼다 (각자 상세 조정). */
 export function 개별조정(칸: 소득칸[], memberId: string, 새세전: number): 배분결과 {
   const 주의: string[] = [];
+  const 대상 = 칸.find(c => c.memberId === memberId);
+  if (대상 && 대상.저장 === false) {
+    return { 칸, 설명: '호봉·수당 추정 소득은 이 슬라이더로 바꾸지 않습니다.', 주의: ['정보 수정에서 호봉을 바꿔 주세요.'] };
+  }
   const 새칸 = 칸.map(c => {
     if (c.memberId !== memberId) return c;
     const 세전 = Math.max(0, Math.round(새세전));
@@ -145,7 +228,7 @@ export function 가구에반영(h: HouseholdPlanInput, 칸: 소득칸[]): Househ
     ...h,
     members: h.members.map(m => {
       const c = 칸.find(x => x.memberId === m.memberId);
-      if (!c) return m;
+      if (!c || c.저장 === false) return m;
       const 첫줄 = m.incomes[0];
       if (!첫줄) return m;
       // 저장은 그 줄의 기간 단위를 따른다.

@@ -13,7 +13,7 @@ import { scenarioColors } from "./previewData";
 
 /** 3단계 — 재무상태 분석과 평가 */
 export default function Dashboard({ go }: { go: (n: number) => void }) {
-  const { input, equity, housing, cashflow } = usePlan();
+  const { input, equity, housing, cashflow, 배분, plan, selected } = usePlan();
 
   const 최대금액 = Math.max(...equity.항목.map((r) => Math.abs(r.금액)));
   const 주거비최대 = Math.max(...Object.values(housing).map((h) => h.월주거비합계));
@@ -71,7 +71,10 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
           <p>
             취득세를 포함한 총필요액 {formatKRW(housing.매수.필요액)} 가운데 규정상 받을 수 있는 주담대는{" "}
             {formatKRW(housing.매수.주대출실행액)}이고, 자기자금 {formatKRW(equity.합계)}을 넣어도{" "}
-            {formatKRW(housing.매수.미해결부족분)}이 부족합니다. <b>주거안별 부담과 10년 현금흐름을 함께 비교해 주세요.</b>
+            {formatKRW(housing.매수.미해결부족분)}이 부족합니다. <b>주거안별 부담과 10년 현금흐름을 함께 비교해 주세요.</b>{" "}
+            현재 주거안({selected}) 유지와 전체 재무목표는 따로 봅니다. {배분.달성설명}
+            {plan.feasibility.선택판정.C?.적자연도.length ? ` 적자 연도 ${plan.feasibility.선택판정.C.적자연도.join("·")}.` : ""}
+            {plan.feasibility.선택판정.C?.비상자금필요 ? " 보유 비상자금을 미래 적자에 씁니다." : ""}
           </p>
         </div>
       </div>

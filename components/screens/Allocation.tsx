@@ -53,6 +53,23 @@ function GoalTab() {
           <span>월 배분 가능액</span>
           <b>{formatMan(가능)}</b>
         </div>
+        <div>
+          <span>비상자금 보호 후 새 적립 한도</span>
+          <b>{formatMan(배분.적립한도)}</b>
+        </div>
+      </div>
+
+      <div className={a.review}>
+        <b>
+          {배분.달성 === "모두달성"
+            ? "모든 목표 달성 가능"
+            : 배분.달성 === "일부달성"
+              ? "일부 목표만 달성 가능"
+              : 배분.달성 === "시점필요"
+                ? "내 집 마련은 목표일 입력이 필요합니다"
+                : "현재 조건에서 목표 달성 불가능"}
+        </b>
+        <p>{배분.달성설명}</p>
       </div>
 
       {배분.적자경고 && (
@@ -118,12 +135,26 @@ function GoalTab() {
             </p>
           )}
           <p className={a.recommend}>
-            추천 {formatKRW(item.추천)}
+            {배분.달성 === "모두달성" ? "배정" : "조건 안 배정"} {formatKRW(item.추천)}
+            {item.월필요 > 0 && <span> · 월 필요 적립액 {formatKRW(item.월필요)}</span>}
             {item.금액 !== item.추천 && (
               <span className={a.changed}> · 내 조정안 {formatKRW(item.금액)}</span>
             )}
-            {item.부족 > 0 && <span className={a.changed}> · 목표보다 {formatKRW(item.부족)} 부족</span>}
+            {item.월부족 > 0 && <span className={a.changed}> · 월 적립 부족액 {formatKRW(item.월부족)}</span>}
+            {item.시점총부족 !== null && item.시점총부족 > 0 && (
+              <span className={a.changed}> · 목표시점 총 부족액 {formatKRW(item.시점총부족)} (수익률 0%)</span>
+            )}
           </p>
+          {item.미달성 && item.이유 && (
+            <p className={`${a.recommend} ${a.changed}`}>{item.이유}</p>
+          )}
+          {item.대안.length > 0 && (
+            <ul className={a.warn}>
+              {item.대안.map((줄) => (
+                <li key={줄}>{줄}</li>
+              ))}
+            </ul>
+          )}
         </div>
       ))}
 
@@ -233,7 +264,7 @@ function GoalTab() {
 // ---------------------------------------------------------------------------
 
 function PortfolioTab() {
-  const { 배분, allocation, set배분, 포트폴리오변경 } = usePlan();
+  const { 배분, allocation, set배분, 포트폴리오변경, 주택운용변경 } = usePlan();
   const [경고, set경고] = useState<string[]>([]);
   const id = useId();
   const 제약 = allocation.제약;
@@ -475,6 +506,41 @@ function PortfolioTab() {
           </p>
         </>
       )}
+
+      <h3 style={{ marginTop: 28 }}>내 집 마련 자금 운용</h3>
+      <p className={a.recommend}>
+        일반 투자금과 따로 둡니다. 구입까지 {배분.주택운용.남은개월 === null ? "시점이 없으면" : `${배분.주택운용.남은개월}개월 남으면`}{" "}
+        위험자산 비중을 낮춥니다. 목표 달성은 수익률 0% 원금
+        {배분.주택운용.원금준비금 === null ? "으로만 보며, 시점이 없으면 금액을 만들지 않습니다." : ` ${formatKRW(배분.주택운용.원금준비금)}만 봅니다.`}
+      </p>
+      {자산군들.map((x) => (
+        <div key={x} className={u.slider}>
+          <div>
+            <label>{x}</label>
+            <b>{배분.주택운용.비중[x]}%</b>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            aria-label={`내 집 마련 ${x} 비중`}
+            value={배분.주택운용.비중[x]}
+            onChange={(e) => 주택운용변경(x, Number(e.target.value))}
+          />
+        </div>
+      ))}
+      <ul className={a.warn}>
+        {배분.주택운용.시나리오.map((sc) => (
+          <li key={sc.이름}>
+            {sc.이름 === "원금" ? "원금(0%)" : sc.이름 === "기준" ? "기준 가정" : "하락 가정"} · 연 {sc.수익률}%
+            {sc.가정 ? " · 가정 · 확정 수익 아님" : " · 달성 판단 기준"} — {sc.설명}
+          </li>
+        ))}
+        {배분.주택운용.주의.map((w) => (
+          <li key={w}>{w}</li>
+        ))}
+      </ul>
     </>
   );
 }
@@ -556,10 +622,25 @@ export default function Allocation() {
         className={s.note}
         style={{ marginBottom: 14, borderTop: "none", paddingTop: 0 }}
       >
-        선택한 주거안 <b>{selected}</b> 의 실행가능성 판정 —{" "}
-        <b style={{ color: 판정수준[plan.feasibility.선택판정.종합] === "가능" ? "#1d6b3a" : 판정수준[plan.feasibility.선택판정.종합] === "확인" ? "#90641b" : "#a32b2b" }}>
+        현재 주거안 <b>{selected}</b> 유지 —{" "}
+        <b style={{ color: plan.feasibility.선택판정.C?.비상자금필요 ? "#90641b" : 판정수준[plan.feasibility.선택판정.종합] === "가능" ? "#1d6b3a" : 판정수준[plan.feasibility.선택판정.종합] === "확인" ? "#90641b" : "#a32b2b" }}>
           {판정라벨[plan.feasibility.선택판정.종합]}
         </b>
+        {plan.feasibility.선택판정.C?.비상자금필요 && (
+          <> 보유 비상자금을 미래 적자에 씁니다. 이 상태를 비상자금 확보로 보지 않습니다.</>
+        )}
+        {" "}
+        전체 재무목표 —{" "}
+        <b style={{ color: 배분.달성 === "모두달성" ? "#1d6b3a" : "#a32b2b" }}>
+          {배분.달성 === "모두달성"
+            ? "모두 달성 가능"
+            : 배분.달성 === "일부달성"
+              ? "일부만 달성 가능"
+              : 배분.달성 === "시점필요"
+                ? "내 집 마련 목표일 필요"
+                : "현재 조건에서 달성 불가능"}
+        </b>
+        . {배분.달성설명}
         {plan.feasibility.재검토필요 && (
           <>
             {" "}
