@@ -14,6 +14,7 @@
 
 import { formatKRW, formatMan } from '../format';
 import { selectedGoals } from '../goals';
+import { 판정라벨 } from './feasibility';
 import { 지표찾기, type Metric, type PlanResult } from './plan-result';
 
 export type FaqId = 'F1' | 'F2' | 'F3' | 'F4' | 'F5';
@@ -194,7 +195,24 @@ export const faqList: FaqDef[] = [
           .map(a => `${a.key} 월 ${만(Math.round(a.월))} · 10년 누적 ${원(Math.round(a.누적))}`)
           .join(' / '),
       );
-      본문.push(`현재 고른 안은 ${r.scenarioId}입니다. 대출 금액은 규정 기반 조달 시나리오 가정이고 승인 가능·불가를 판정하지 않습니다.`);
+      // 월 부담이 가볍다고 「추천」하지 않는다 — 통합 판정을 함께 적는다 (지시서 9절).
+      본문.push(
+        안들
+          .map(a => `${a.key} 판정 ${판정라벨[r.feasibility.시나리오[a.key].종합]}`)
+          .join(' / '),
+      );
+      const 선택판정 = r.feasibility.선택판정;
+      본문.push(
+        `현재 고른 안은 ${r.scenarioId}이고 판정은 「${판정라벨[선택판정.종합]}」입니다. ${선택판정.이유[0] ?? ''}`,
+      );
+      if (r.feasibility.재검토필요) {
+        본문.push(
+          r.feasibility.실행가능안.length > 0
+            ? `이 안은 실행안으로 확정할 수 없습니다. 실행안으로 확정할 수 있는 안은 ${r.feasibility.실행가능안.join('·')}입니다. 자동으로 바꾸지 않으니 직접 고르거나 조건을 조정해 주세요.`
+            : '지금 조건에서는 실행안으로 확정할 수 있는 안이 없습니다. 보증금·월세를 낮추거나 목표 시점을 조정해야 합니다.',
+        );
+      }
+      본문.push('대출 금액은 규정 기반 조달 시나리오 가정이고 승인 가능·불가를 판정하지 않습니다.');
       return 본문;
     },
     // 월 주거비에 대출 금리 가정이 들어간다 — 그 금리의 출처만 단다.

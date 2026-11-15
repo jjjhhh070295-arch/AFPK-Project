@@ -118,6 +118,25 @@ export function 사실컨텍스트(plan: PlanResult): Record<string, unknown> {
   return {
     안내:
       '아래 사실의 수치만 인용하세요. 새로 계산하거나 추정하지 마세요. 각 사실의 대상(누구의 값인지)·단위·기간을 바꿔 쓰지 마세요. 개인 식별 정보는 제공되지 않습니다.',
+    // 실행 불가로 판정된 안을 「추천합니다」로 설명하면 안 된다 (지시서 9절).
+    판정규칙:
+      '주거안의 실행가능성 판정은 아래 「실행가능성」에 있는 값만 쓰세요. 「자금 부족」·「생활·목표 예산 초과」로 판정된 안은 추천하거나 실행 가능하다고 설명하지 마세요. 「대출 조건 확인 필요」는 승인된 것처럼 쓰지 마세요. 대출 금액은 추정액이며 승인 가능·불가를 판정하지 않습니다.',
+    실행가능성: {
+      선택한안: plan.feasibility.선택,
+      선택한안판정: plan.feasibility.선택판정.종합,
+      선택한안이유: plan.feasibility.선택판정.이유,
+      재검토필요: plan.feasibility.재검토필요,
+      실행안으로확정가능한안: plan.feasibility.실행가능안,
+      주거안별: (['전세', '반전세', '월세', '매수'] as const).map(k => ({
+        안: k,
+        판정: plan.feasibility.시나리오[k].종합,
+        초기자금부족액: plan.feasibility.시나리오[k].A.부족액,
+        추정대출액: plan.feasibility.시나리오[k].B.추정대출합계,
+        최저월여유: plan.feasibility.시나리오[k].C?.최저월여유 ?? null,
+        노후부족월적립: plan.feasibility.시나리오[k].C?.노후.부족월적립 ?? null,
+        이유: plan.feasibility.시나리오[k].이유,
+      })),
+    },
     기준: {
       기준일: plan.asOfDate,
       기준가격연도: plan.priceReferenceYear,

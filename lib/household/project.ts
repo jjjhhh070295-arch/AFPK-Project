@@ -162,6 +162,10 @@ export function householdFromPersona(p: PersonaInput, opts: { 예시고객?: boo
     housing: {
       희망매매가: p.희망매매가,
       반전세보증금: p.반전세보증금,
+      // 엔진 입력에는 「직접 입력한 임대 조건」 칸이 없다. 비율로만 들고 있으므로
+      // 되돌릴 때는 비워 둔다 — 추정치를 직접 입력으로 바꿔 적지 않는다.
+      전세보증금: null,
+      월세: null,
       시도: '서울특별시',
       시군구: '',
       단지: '',
@@ -212,6 +216,39 @@ function 수(값: number | null | undefined, 기본: number): number {
  * - 교원 상세 모드가 아닌 구성원은 `직접입력` 으로 보내 호봉·수당표를 타지 않게 한다.
  * - 공통 가정은 정책 프로필이 덮어쓴다 — 고객 수정으로 금리·물가가 바뀌지 않는다.
  */
+/**
+ * 직접 입력한 임대 조건을 엔진이 쓰는 **비율**로 역산한다 (지시서 8절).
+ *
+ * - 전세보증금을 넣었으면 `전세가율 = 전세보증금 ÷ 희망매매가`
+ * - 월세를 넣었으면 `전월세전환율 = 월세 × 12 ÷ (전세가 − 반전세보증금)`
+ *
+ * 비우면 비율 기본값(평균 전세가율·전월세전환율)을 그대로 쓰고, 화면은 그 값을
+ * 「가정 기반 추정」으로 표시한다.
+ */
+export function 전세가율보정(h: HouseholdPlanInput): Partial<PersonaInput> {
+  const out: Partial<PersonaInput> = {};
+  const 매매가 = h.housing.희망매매가;
+  const 전세 = h.housing.전세보증금;
+  const 월세 = h.housing.월세;
+  const 보증금 = h.housing.반전세보증금 ?? 0;
+  if (전세 !== null && 전세 > 0 && 매매가 !== null && 매매가 > 0) {
+    out.전세가율 = 전세 / 매매가;
+  }
+  const 전세가 = 전세 !== null && 전세 > 0 ? 전세 : 매매가 !== null ? 매매가 * (out.전세가율 ?? defaultInput.전세가율) : null;
+  if (월세 !== null && 월세 > 0 && 전세가 !== null && 전세가 - 보증금 > 0) {
+    out.전월세전환율 = (월세 * 12) / (전세가 - 보증금);
+  }
+  return out;
+}
+
+/** 임대 조건이 직접 입력인지 추정인지 — 화면 배지에 쓴다. */
+export function 임대조건출처(h: HouseholdPlanInput): { 전세: '직접입력' | '추정'; 월세: '직접입력' | '추정' } {
+  return {
+    전세: h.housing.전세보증금 !== null && h.housing.전세보증금 > 0 ? '직접입력' : '추정',
+    월세: h.housing.월세 !== null && h.housing.월세 > 0 ? '직접입력' : '추정',
+  };
+}
+
 export function personaFromHousehold(h: HouseholdPlanInput): PersonaInput {
   const me = 본인(h);
   const sp = 배우자(h);
@@ -312,7 +349,18 @@ export function personaFromHousehold(h: HouseholdPlanInput): PersonaInput {
   }
 
   // 공통 가정은 마지막에 프로필이 덮어쓴다 (E5) — 보정보다 프로필이 이긴다.
-  return 프로필적용(보정적용 as PersonaInput, profile);
+  const 프로필반영 = 프로필적용(보정적용 as PersonaInput, profile);
+
+  /*
+   * 확인한 임대 조건(직접 입력)은 **공통 가정보다 우선한다** (지시서 8절).
+   *
+   * 엔진은 전세가를 `희망매매가 × 전세가율` 로, 월세를 `(전세가 − 보증금) ×
+   * 전월세전환율 / 12` 로 만든다. 그래서 직접 입력한 금액을 비율로 역산해 마지막에
+   * 덮는다 — 계산 구조를 바꾸지 않고 입력한 금액이 그대로 쓰이게 하는 방법이다.
+   * 비워 두면 프로필의 평균 비율이 그대로 남고, 화면은 그 값을 「가정 기반 추정」으로
+   * 표시한다.
+   */
+  return { ...프로필반영, ...전세가율보정(h) };
 }
 
 /** 기준일에 개월을 더한 연·월 */

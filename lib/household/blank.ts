@@ -125,7 +125,7 @@ export function 빈가구(옵션: { householdType?: HouseholdType; maritalStatus
     liabilities: [],
     householdExpenses: [],
     월생활비직접: null,
-    housing: { 희망매매가: null, 반전세보증금: null, 시도: '', 시군구: '', 단지: '', 전용면적: null },
+    housing: { 희망매매가: null, 반전세보증금: null, 전세보증금: null, 월세: null, 시도: '', 시군구: '', 단지: '', 전용면적: null },
     marriage: maritalStatus === 'engaged' ? { 예정연도: null, 예정월: null, 비용: null, 축의금: null, 양가증여: null } : null,
     비상자금유보: null,
     설계시작연도: 올해 + 1,
