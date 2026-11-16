@@ -53,6 +53,20 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
   const [active, setActive] = useState(() => initialStep ?? stepFromParam(params.get("step")));
   const { selected, input, client, 가격선택 } = usePlan();
   const meta = steps[active]!;
+  const 솔로 = input.가구인원 < 2;
+  const 부제 = 솔로
+    ? meta.부제
+        .replace("두 분의 이야기를", "고객의 이야기를")
+        .replace("두 사람의 정보를", "고객 정보를")
+        .replace("두 사람의 오늘을 살펴보고, 함께할 내일을 준비해요.", "오늘의 재무상태를 살펴보고 내일을 준비해요.")
+        .replace("두 사람의 목표와 계획을", "목표와 계획을")
+    : meta.부제;
+  const 단계설명 = 솔로
+    ? meta.단계설명
+        .replace("생활비·자녀 입력값과 ", "생활비 입력값과 ")
+        .replace("결혼 시점 자기자금을", "주거 투입 가능 자기자금을")
+        .replace("확인이 필요한 12항목입니다.", "확인이 필요한 항목입니다.")
+    : meta.단계설명;
   const 가격충돌 = 매매가충돌(client.household, client.goals, client.initialInput?.희망매매가);
 
   return (
@@ -149,7 +163,7 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
             <div>
               <span className={s.eyebrow}>{meta.eyebrow}</span>
               <h1>{meta.이름}</h1>
-              <p>{meta.부제}</p>
+              <p>{부제}</p>
             </div>
             {/* A3: 「결혼 준비기」 고정 문구를 없애고 저장된 가구에서 조립한다. */}
             <span className={s.persona}>
@@ -159,7 +173,7 @@ export default function PersonaPreview({ storageError, readOnly = false, initial
           </div>
 
           <p className={s.note} style={{ marginBottom: 20 }}>
-            {meta.단계설명}
+            {단계설명}
           </p>
 
           <div className={s.view} key={active} role="region" aria-label={`${meta.이름} 화면`}>

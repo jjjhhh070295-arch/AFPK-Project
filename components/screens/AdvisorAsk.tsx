@@ -81,7 +81,9 @@ export default function AdvisorAsk() {
           id={boxId}
           rows={2}
           maxLength={질문길이상한}
-          placeholder="예: 둘째를 2032년으로 미루면 현금흐름이 얼마나 나아지나요?"
+          placeholder={client.household.members.length < 2
+            ? "예: 내 집 마련 시점을 늦추면 월 여유는 어떻게 달라지나요?"
+            : "예: 둘째를 2032년으로 미루면 현금흐름이 얼마나 나아지나요?"}
           value={질문}
           onChange={e => set질문(e.target.value)}
           onKeyDown={e => {

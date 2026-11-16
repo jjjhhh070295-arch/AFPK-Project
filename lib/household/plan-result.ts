@@ -19,7 +19,7 @@
 import { 현금흐름, 양육비가정구간, type 현금흐름결과 } from '../calc/cashflow';
 import { 입력만들기, type PlanSettings } from '../plan';
 import { 결혼시점자기자금, type 자기자금 } from '../calc/equity';
-import { 세후월소득합계2026, 주거조달, type ScenarioKey, type 조달 } from '../calc/housing';
+import { 기준연도세후월소득, 주거조달, type ScenarioKey, type 조달 } from '../calc/housing';
 import { 나이설정, 적자연도, 노후결론만들기, 은퇴비교, 은퇴시뮬레이션, 은퇴전적립, 패널주거포함, type 노후결론, type 적립결과, type 은퇴시뮬레이션결과 } from '../calc/retirement';
 import { 월예산계산, 지속가능월배분 } from '../allocation/budget';
 import { ensureAllocation, 배분보기만들기, type 배분보기 } from '../allocation/allocation';
@@ -361,7 +361,7 @@ export function calculateHouseholdPlan(args: 계산입력): PlanResult {
     시나리오현금흐름: cf.시나리오,
     지속가능월액,
     노후: 노후판정들,
-    세후월소득: 세후월소득합계2026(input),
+    세후월소득: 기준연도세후월소득(input),
     선택,
     DSR한도: input.DSR한도,
     입력부족: 입력필요.length > 0,

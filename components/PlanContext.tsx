@@ -118,6 +118,7 @@ export type PlanState = {
   배분잠금토글: (키: 배분항목키) => void;
   /** 포트폴리오 비중 변경 — 합 100% 를 유지한다 */
   포트폴리오변경: (자산군: 자산군, 비중: number) => string[];
+  주택운용변경: (자산군: 자산군, 비중: number) => string[];
   /** 「배분안 적용」 — 이 시점의 조정안을 스냅샷으로 굳힌다 */
   배분적용: () => void;
   /** 「추천안으로 복원」 — 배분 설정만 되돌린다 */
@@ -223,6 +224,11 @@ export function PlanProvider({ children, client, onUpdate, readOnly = false }: {
     포트폴리오변경: (자산군, 비중) => {
       const r = 비중재배분(배분.포트폴리오.비중, 자산군, 비중, [], allocation.제약.제외);
       patchAllocation({ 포트폴리오: r.비중 });
+      return r.경고;
+    },
+    주택운용변경: (자산군, 비중) => {
+      const r = 비중재배분(배분.주택운용.비중, 자산군, 비중, [], []);
+      patchAllocation({ 주택운용: r.비중 });
       return r.경고;
     },
     배분적용: () => patchAllocation({ 적용: 적용만들기(배분, new Date(), input.희망매매가) }),

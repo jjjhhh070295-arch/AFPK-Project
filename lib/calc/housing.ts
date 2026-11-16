@@ -10,6 +10,11 @@ export function 세후월소득합계2026(p: PersonaInput): number {
   return 남편세후(p, 2026).세후 / 12 + 아내세후(p, 2026).세후 / 12;
 }
 
+/** 설계 시작 연도의 세후 월소득. 연봉 조정·현금흐름 첫해·진단이 이 연도를 쓴다. */
+export function 기준연도세후월소득(p: PersonaInput): number {
+  return 남편세후(p, p.시작연도).세후 / 12 + 아내세후(p, p.시작연도).세후 / 12;
+}
+
 export type ScenarioKey = "전세" | "반전세" | "월세" | "매수";
 
 export const scenarioKeys: ScenarioKey[] = ["전세", "반전세", "월세", "매수"];
