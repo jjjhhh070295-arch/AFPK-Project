@@ -113,7 +113,7 @@ function Slider({ f }: { f: 필드 }) {
           onChange={(금액: number | null) => {
             if (금액 !== null && 금액 > 0) setInput({ [f.key]: 금액 } as Partial<PersonaInput>);
           }}
-          hint="실거래가로 적용한 금액처럼 슬라이더 범위를 넘는 값도 그대로 씁니다."
+          hint="슬라이더 범위를 넘는 금액도 그대로 씁니다."
         />
       )}
       {변경됨 && (
@@ -180,8 +180,14 @@ function RateSlider({
  * 여기서 바꾼 값은 Context 를 통해 3~6단계 전체에 즉시 반영된다.
  */
 export default function AssumptionPanel() {
-  const { changed, reset, 투자수익률, set투자수익률, 대환금리, set대환금리 } = usePlan();
+  const { changed, reset, 투자수익률, set투자수익률, client } = usePlan();
   const 변경수 = changed.length;
+  const 보이는 = 필드들.filter(f => {
+    if (f.key === "결혼비용" || f.key === "양가증여") return client.household.marriage !== null;
+    if (f.key === "첫째출생연도" || f.key === "둘째출생연도") return client.household.children.length > 0 || client.input.자녀수 > 0;
+    return true;
+  });
+  const 절반 = Math.ceil(보이는.length / 2);
 
   return (
     <section className={s.panel}>
@@ -200,7 +206,7 @@ export default function AssumptionPanel() {
 
       <div className={s.grid} style={{ gap: "0 36px" }}>
         <div>
-          {필드들.slice(0, 3).map((f) => (
+          {보이는.slice(0, 절반).map((f) => (
             <Slider key={f.key} f={f} />
           ))}
           <RateSlider
@@ -215,7 +221,7 @@ export default function AssumptionPanel() {
           />
         </div>
         <div>
-          {필드들.slice(3).map((f) => (
+          {보이는.slice(절반).map((f) => (
             <Slider key={f.key} f={f} />
           ))}
           {/* A7·D4: 신생아 특례 대환 금리 슬라이더를 없앴다. */}

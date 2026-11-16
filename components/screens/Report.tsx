@@ -5,6 +5,7 @@ import { goalLabel, goalTargetLabel, priorityLabel, selectedGoals, 반영전 } f
 import { 연금세액공제한도, 적자연도 } from "../../lib/calc/retirement";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
 import { 리포트배분만들기 } from "../../lib/allocation/link";
+import { 한줄소개 } from "../../lib/household/profile";
 import { usePlan } from "../PlanContext";
 import s from "../preview/preview.module.css";
 import u from "../ui/ui.module.css";
@@ -12,6 +13,7 @@ import Icon from "../ui/Icon";
 import { 판정라벨 } from "../../lib/household/feasibility";
 import Heading from "../ui/Heading";
 import Disclaimer, { SourceList } from "../ui/Disclaimer";
+import { sources } from "../../lib/data/sources";
 import RichText from "../ui/RichText";
 import { StatusBadge } from "../ui/Badges";
 
@@ -25,37 +27,47 @@ export default function Report() {
   const 적자 = 적자연도(input, selected);
   const 납입시작 = (적자.at(-1) ?? input.시작연도 - 1) + 1;
   const 배분리포트 = 리포트배분만들기(배분);
+  const 트리거 = 변경트리거.filter(t => input.자녀수 > 0 || !/출산|육아|자녀/.test(t));
+  const 솔로 = input.가구인원 < 2;
+  const 국민미확인 = client.household.members.some(m =>
+    m.pensions.some(p => p.kind === "국민연금" && p.확인방법 === "미확인" && p.월수령액 === null),
+  );
+  const 교원배우자 = input.아내소득모드 === "교원상세";
 
   const 절 = [
     {
       n: "01",
       t: "고객 상황과 목표",
-      d: `${client.name}(${client.id}). ${input.결혼까지개월}개월 뒤 결혼을 앞둔 맞벌이 커플입니다. 남편 ${input.남편나이}세 사기업 사무직, 아내 ${input.아내나이}세 교사 ${input.아내호봉2026}호봉. 결혼 비용 ${formatKRW(input.결혼비용)}과 희망 주택 가격 ${formatEok(input.희망매매가)}을 바탕으로 주거 대안을 비교했습니다.`,
+      d: 솔로
+        ? `${client.name}(${client.id}). ${한줄소개(client.household)}. 희망 주택 가격 ${formatEok(input.희망매매가)}을 바탕으로 주거 대안을 비교했습니다.`
+        : `${client.name}(${client.id}). ${input.결혼까지개월}개월 뒤 결혼을 앞둔 맞벌이 커플입니다. 남편 ${input.남편나이}세 사기업 사무직, 아내 ${input.아내나이}세 교사 ${input.아내호봉2026}호봉. 결혼 비용 ${formatKRW(input.결혼비용)}과 희망 주택 가격 ${formatEok(input.희망매매가)}을 바탕으로 주거 대안을 비교했습니다.`,
     },
     {
       n: "02",
       t: "현재 재무 현황과 진단",
-      d: `금융자산 ${formatKRW(equity.현재금융자산)}, 현재 부채는 0으로 가정(별도 확인 필요). 결혼 비용과 비상자금을 반영한 주거 투입 가능 자기자금은 ${formatKRW(equity.합계)}입니다. 희망 주택 ${formatEok(input.희망매매가)}의 매수안은 현재 조달 기준 미해결 부족분 ${formatKRW(housing.매수.미해결부족분)}입니다. 향후 매수 가능성은 연도별 현금흐름을 함께 확인해야 합니다.`,
+      d: 솔로
+        ? `금융자산 ${formatKRW(equity.현재금융자산)}, 등록 부채 ${formatKRW(plan.순자산.부채)}, 월 상환 ${formatKRW(plan.순자산.월부채상환)}. 비상자금을 뺀 주거 투입 가능 자기자금은 ${formatKRW(equity.합계)}입니다. 희망 주택 ${formatEok(input.희망매매가)}의 매수안은 현재 조달 기준 미해결 부족분 ${formatKRW(housing.매수.미해결부족분)}입니다. 이 부족분은 대출 승인을 뜻하지 않습니다. 향후 매수 가능성은 연도별 현금흐름을 함께 확인해야 합니다.`
+        : `금융자산 ${formatKRW(equity.현재금융자산)}, 현재 부채는 0으로 가정(별도 확인 필요). 결혼 비용과 비상자금을 반영한 주거 투입 가능 자기자금은 ${formatKRW(equity.합계)}입니다. 희망 주택 ${formatEok(input.희망매매가)}의 매수안은 현재 조달 기준 미해결 부족분 ${formatKRW(housing.매수.미해결부족분)}입니다. 향후 매수 가능성은 연도별 현금흐름을 함께 확인해야 합니다.`,
     },
     {
       n: "03",
       t: "선택한 주거 계획",
-      d: `${selected}안을 설계안으로 선택했습니다. 보증금 ${formatKRW(조달.필요액)}, 주 대출 ${formatKRW(조달.주대출실행액)}${조달.신용대출 > 0 ? `, 신용대출 ${formatKRW(조달.신용대출)}` : ""}. 결혼 첫해 월 주거비·상환 ${formatMan(조달.월주거비합계)}으로 세후 월소득의 ${formatPct(조달.세후월소득대비)}입니다. 10년 중 최저 월 여유는 ${sc.최저연도}년 ${formatMan(sc.최저월여유)}, 10년 끝 누적 여유는 ${formatKRW(sc.최종누적여유)}입니다. 통합 실행가능성 판정은 「${판정라벨[plan.feasibility.선택판정.종합]}」입니다 — ${plan.feasibility.선택판정.이유.join(" ")}${plan.feasibility.재검토필요 ? " 이 안은 실행안으로 확정할 수 없어 재검토가 필요합니다." : ""}`,
+      d: `${selected}안을 설계안으로 선택했습니다. 보증금 ${formatKRW(조달.필요액)}, 주 대출 ${formatKRW(조달.주대출실행액)}${조달.신용대출 > 0 ? `, 신용대출 ${formatKRW(조달.신용대출)}` : ""}. ${솔로 ? "첫해" : "결혼 첫해"} 월 주거비·상환 ${formatMan(조달.월주거비합계)}으로 세후 월소득의 ${formatPct(조달.세후월소득대비)}입니다. 10년 중 최저 월 여유는 ${sc.최저연도}년 ${formatMan(sc.최저월여유)}, 10년 끝 누적 여유는 ${formatKRW(sc.최종누적여유)}입니다. 통합 실행가능성 판정은 「${판정라벨[plan.feasibility.선택판정.종합]}」입니다 — ${plan.feasibility.선택판정.이유.join(" ")}${plan.feasibility.재검토필요 ? " 이 안은 실행안으로 확정할 수 없어 재검토가 필요합니다." : ""}`,
     },
     {
       n: "04",
       t: "실행 계획",
-      d: `상담 초기에 고객 확인 항목을 정리하고, ${input.시작연도}년 결혼·혼인신고 시 양가 증여 ${formatKRW(input.양가증여)}을 혼인공제 기한 안에 수령합니다. 같은 시점에 ${selected} 계약과 대출을 실행하고, ${input.첫째출생연도}년 첫째 출산 이후 대환 가능성을 점검합니다. 연금저축·IRP 납입은 ${적자.length ? `적자 연도(${적자.join("·")}년)를 피해` : "현금흐름을 점검하며"} ${납입시작}년부터 시작하고, 세액공제 한도는 1인당 연금저축 ${formatKRW(연금세액공제한도.연금저축_1인)}·IRP 합산 ${formatKRW(연금세액공제한도.합산_1인)}이라 부부가 각자 명의로 나눠 넣습니다.`,
+      d: `상담 초기에 고객 확인 항목을 정리하고, ${솔로 ? `${selected} 계약은 규정 한도 가정으로만 봅니다. 대출 승인 가능 여부는 단정하지 않습니다.` : `${input.시작연도}년 결혼·혼인신고 시 양가 증여 ${formatKRW(input.양가증여)}을 혼인공제 기한 안에 수령합니다. 같은 시점에 ${selected} 계약과 대출을 실행하고, ${input.첫째출생연도}년 첫째 출산 이후 대환 가능성을 점검합니다.`} 연금저축·IRP 납입은 ${적자.length ? `적자 연도(${적자.join("·")}년)를 피해` : "현금흐름을 점검하며"} ${납입시작}년부터 시작하고, 세액공제 한도는 1인당 연금저축 ${formatKRW(연금세액공제한도.연금저축_1인)}·IRP 합산 ${formatKRW(연금세액공제한도.합산_1인)}${솔로 ? "입니다." : "이라 부부가 각자 명의로 나눠 넣습니다."}`,
     },
     {
       n: "05",
       t: "선택한 노후설계와 결과",
-      d: `명목 투자수익률 ${formatPct(투자수익률, 1)}, 생활비 ${생활비방식 === "직전70" ? "은퇴 직전 생활비의 70%" : `패널 ${생활수준} 수준`}, 은퇴 직전 −20% 충격 ${노후충격 ? "적용" : "미적용"}, 보수적 교원 연금 ${보수적연금 ? "적용" : "미적용"}으로 계산했습니다. 퇴직급여 ${퇴직급여반영 ? "포함" : "제외"}, 남편 퇴직연금은 ${퇴직연금설정.유형 ?? "DC"}${퇴직연금설정.유형 !== "DB" ? ` (적립률 ${formatPct(퇴직연금설정.적립률 ?? 1/12, 2)}, 수익률 ${formatPct(퇴직연금설정.수익률 ?? .03, 1)})` : ""} 가정입니다. 은퇴시점 자산은 명목 ${formatKRW(선택노후.은퇴시점자산)}, 2026년 가치로 ${formatKRW(선택노후.은퇴시점자산실질)}입니다. 국민연금 월 ${formatKRW(선택노후.국민연금월액)} (${연금override.국민 !== null ? "직접 입력" : "추정"}), 공무원연금 월 ${formatKRW(선택노후.공무원연금월액)} (${연금override.공무원 !== null ? "직접 입력" : "추정"})를 적용했습니다. ${결론.한줄요약} ${결론.권고} 노후 계산은 주거안의 대환 전 현금흐름을 기준으로 하며 대환 절감액을 노후 투자자산에 추가하지 않습니다.`,
+      d: `명목 투자수익률 ${formatPct(투자수익률, 1)}, 생활비 ${생활비방식 === "직전70" ? "은퇴 직전 생활비의 70%" : `패널 ${생활수준} 수준`}, 은퇴 직전 −20% 충격 ${노후충격 ? "적용" : "미적용"}${교원배우자 ? `, 보수적 교원 연금 ${보수적연금 ? "적용" : "미적용"}` : ""}으로 계산했습니다. 퇴직급여 ${퇴직급여반영 ? "포함" : "제외"}, ${솔로 ? "본인" : "남편"} 퇴직연금은 ${퇴직연금설정.유형 ?? "DC"}${퇴직연금설정.유형 !== "DB" ? ` (적립률 ${formatPct(퇴직연금설정.적립률 ?? 1/12, 2)}, 수익률 ${formatPct(퇴직연금설정.수익률 ?? .03, 1)})` : ""} 가정입니다. 은퇴시점 자산은 명목 ${formatKRW(선택노후.은퇴시점자산)}, 2026년 가치로 ${formatKRW(선택노후.은퇴시점자산실질)}입니다. 국민연금은 ${국민미확인 ? "예상 수령액을 확인하지 않아 입력 필요·조건부입니다. 산식 월액은 확정 수령액이 아닙니다." : `월 ${formatKRW(선택노후.국민연금월액)} (${연금override.국민 !== null ? "직접 입력" : "추정"})`}${교원배우자 ? `, 공무원연금 월 ${formatKRW(선택노후.공무원연금월액)} (${연금override.공무원 !== null ? "직접 입력" : "추정"})` : ""}를 적용했습니다. ${결론.한줄요약} ${결론.권고} 노후 계산은 주거안의 대환 전 현금흐름을 기준으로 하며 대환 절감액을 노후 투자자산에 추가하지 않습니다.`,
     },
     {
       n: "06",
       t: "점검 주기와 변경 트리거",
-      d: `${점검주기}. 아래 사건이 생기면 설계를 다시 봅니다 — ${변경트리거.join(", ")}.`,
+      d: `${점검주기}. 아래 사건이 생기면 설계를 다시 봅니다 — ${트리거.join(", ")}.`,
     },
     {
       n: "07",
@@ -79,9 +91,15 @@ export default function Report() {
           <span>{client.id}</span>
         </header>
         <h2>
-          우리의 새로운 시작을 위한
-          <br />
-          생애주기 재무설계
+          {솔로 ? (
+            "생애주기 재무설계"
+          ) : (
+            <>
+              우리의 새로운 시작을 위한
+              <br />
+              생애주기 재무설계
+            </>
+          )}
         </h2>
         <p>
           {client.name} · {new Date(client.updatedAt).toLocaleDateString("ko-KR")} 수정 · 설계안 {selected}
@@ -90,9 +108,7 @@ export default function Report() {
         <div className={s.reportSummary}>
           <Icon kind={7} size={32} />
           <div>
-            <b>
-              {input.남편나이}세 직장인 &amp; {input.아내나이}세 교사
-            </b>
+            <b>{솔로 ? 한줄소개(client.household) : <>{input.남편나이}세 직장인 &amp; {input.아내나이}세 교사</>}</b>
             <p>{client.notes || "결혼 · 주거 · 자녀 · 노후 설계"}</p>
           </div>
         </div>
@@ -119,7 +135,7 @@ export default function Report() {
             {점검주기}
           </p>
           <div className={s.checks}>
-            {변경트리거.map((t) => (
+            {트리거.map((t) => (
               <div key={t}>
                 <i />
                 <span>{t}</span>
@@ -161,10 +177,17 @@ export default function Report() {
               </div>
             ))
           )}
-          <p className={s.note}>
-            신혼집 목표는 4단계에서 {selected}안을 고르면서 금액이 확정됩니다 — 보증금{" "}
-            {formatKRW(조달.필요액)}. 「현금흐름 반영 전」 목표는 금액만 기록하고 계산에는 넣지 않았습니다.
-          </p>
+          {client.household.marriage ? (
+            <p className={s.note}>
+              신혼집 목표는 4단계에서 {selected}안을 고르면서 금액이 확정됩니다 — 보증금{" "}
+              {formatKRW(조달.필요액)}. 「현금흐름 반영 전」 목표는 금액만 기록하고 계산에는 넣지 않았습니다.
+            </p>
+          ) : (
+            <p className={s.note}>
+              선택한 주거안의 보증금은 {formatKRW(조달.필요액)}입니다. 규정 기반 조달 시나리오의 가정이며, 대출 승인이나 목표 달성을 뜻하지 않습니다.
+              「현금흐름 반영 전」 목표는 금액만 기록하고 계산에는 넣지 않았습니다.
+            </p>
+          )}
         </section>
       </div>
 
@@ -220,7 +243,11 @@ export default function Report() {
       <section className={s.panel}>
         <Heading
           tag="ALLOCATION"
-          title={배분리포트.적용됨 ? "자산배분 — 최종 조정안" : "자산배분 — 추천안 (아직 적용하지 않음)"}
+          title={
+            배분.달성 === "모두달성"
+              ? (배분리포트.적용됨 ? "자산배분 — 최종 조정안" : "자산배분 — 목표를 채우는 배정")
+              : "자산배분 — 현재 조건의 배정 (전체 목표 달성 아님)"
+          }
         >
           <span className={s.muted}>
             {배분리포트.적용됨 && 배분리포트.적용시각
@@ -228,6 +255,10 @@ export default function Report() {
               : "적용 전이라 노후·현금흐름 결과에는 반영되지 않았습니다"}
           </span>
         </Heading>
+        <p className={s.muted}>
+          {배분.달성설명} 내 집 마련 자금은 일반 투자금과 따로 운용하고, 목표시점 원금
+          {배분.주택운용.원금준비금 === null ? "은 목표일이 있어야 계산합니다." : ` ${formatKRW(배분.주택운용.원금준비금)}을 인출하는 것으로 봅니다. 이 금액을 노후자산에 다시 넣지 않습니다.`}
+        </p>
         <div className={s.table}>
           <table>
             <thead>
@@ -235,7 +266,7 @@ export default function Report() {
                 <th>목표</th>
                 <th>추천 월 금액</th>
                 <th>최종 조정안</th>
-                <th>목표 대비 부족</th>
+                <th>월 적립 부족액</th>
               </tr>
             </thead>
             <tbody>
@@ -264,7 +295,7 @@ export default function Report() {
           {formatKRW(배분리포트.일반투자.금액)} 가운데 안전자산{" "}
           {Math.round(배분리포트.일반투자.안전비중 * 100)}% ({formatKRW(배분리포트.일반투자.안전금액)}) ·
           투자자산 {formatKRW(배분리포트.일반투자.투자금액)}. 나이 기준{" "}
-          {배분리포트.일반투자.나이기준}.
+          {솔로 ? 배분리포트.일반투자.나이기준.replace(/^남편/, "본인") : 배분리포트.일반투자.나이기준}.
         </p>
 
         {배분리포트.포트폴리오.length > 0 && (
@@ -320,7 +351,10 @@ export default function Report() {
 
         <h3>계산 가정</h3>
         <ul className={s.checks}>
-          {배분리포트.가정.map((g) => (
+          {배분리포트.가정
+            .filter(g => !솔로 || !/출산|육아/.test(g))
+            .map(g => (솔로 ? g.replace("결혼 첫해", "첫해").replace("부부 세후", "세후") : g))
+            .map((g) => (
             <li key={g}>{g}</li>
           ))}
         </ul>
@@ -351,7 +385,7 @@ export default function Report() {
         <Heading tag="SOURCES" title="출처 목록">
           <span className={s.muted}>확인일 {persona.기준일}</span>
         </Heading>
-        <SourceList />
+        <SourceList ids={솔로 ? sources.filter(s => !/교원|육아휴직|공무원연금/.test(s.제목)).map(s => s.id) : undefined} />
       </section>
 
       <Disclaimer />

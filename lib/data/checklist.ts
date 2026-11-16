@@ -29,6 +29,16 @@ export const 고객확인항목: { id: string; 항목: string; 이유: string }[
  * `lib/goals.ts` 의 `sampleGoals()` 가 같은 내용으로 만든다.
  */
 
+export function 해당확인항목(가구인원: number): { id: string; 항목: string; 이유: string }[] {
+  if (가구인원 >= 2) return 고객확인항목;
+  const 제외 = new Set(['C01', 'C07', 'C09', 'C11', 'C12']);
+  return 고객확인항목.filter(c => !제외.has(c.id)).map(c => ({
+    ...c,
+    항목: c.항목.replaceAll('남편', '본인'),
+    이유: c.id === 'C06' ? '등록한 부채 외에 할부가 있는지 확인한다' : c.이유.replaceAll('남편', '본인'),
+  }));
+}
+
 export const 현실성점검: { 구분: string; 항목: string; 판단: string; 근거: string }[] = [
   {
     구분: "현실성",
@@ -59,6 +69,16 @@ export const 상담범위 = {
   개인정보: "가명 사용을 권장합니다. 주민번호·계좌번호는 입력하지 않습니다.",
   유입경로: "인스타그램 재무설계 홍보 채널을 보고 상담을 요청",
 };
+
+/**
+ * 상담 범위 문구. 결혼 목표가 있으면 예비부부 자료의 다섯 항목을 그대로 쓴다.
+ * 그렇지 않으면 선택한 목표 이름과 현금흐름만 보여, 결혼·자녀 항목이 붙지 않는다.
+ */
+export function 상담범위목록(goals: { type: string; selected: boolean; title: string }[]): string[] {
+  const 선택 = goals.filter(g => g.selected);
+  if (선택.some(g => g.type === 'marriage')) return [...상담범위.범위];
+  return [...선택.map(g => g.title.trim()).filter(Boolean), '현금흐름'];
+}
 
 /** 6단계 점검 주기·변경 트리거 */
 export const 점검주기 = "연 1회 정기 점검 + 아래 변경 트리거 발생 시 수시";

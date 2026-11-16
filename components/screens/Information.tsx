@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { assumptionOf, type PersonaInput } from "../../lib/data/persona";
-import { 고객확인항목 } from "../../lib/data/checklist";
+import { 해당확인항목 } from "../../lib/data/checklist";
 import { goalDetailText, goalLabel, goalTargetLabel, priorityLabel, selectedGoals, 반영전 } from "../../lib/goals";
 import {
   가계동향전체가구월평균소비지출,
@@ -60,10 +60,23 @@ export default function Information() {
   const { input, equity, client, updateClient, readOnly } = usePlan();
   const [탭상태, set탭] = useState<탭종류>("소득");
   const 완료 = client.informationChecks;
+  const 확인항목 = 해당확인항목(input.가구인원);
   const 선택목표 = selectedGoals(client.goals);
 
   const 소득2026 = 연도별소득(input, 2026);
   const 소득시작 = 연도별소득(input, input.시작연도);
+  const 솔로 = input.가구인원 < 2;
+  const 직접소득 = input.남편소득모드 === "직접입력";
+  const 본인 = client.household.members.find(m => m.관계 === "본인");
+  const 교원배우자 = input.아내소득모드 === "교원상세";
+  const 자녀있음 = input.자녀수 > 0 || client.household.children.length > 0;
+  const 탭들 = 탭.filter(v => v !== "자녀·육아휴직" || 자녀있음);
+  const 생활비줄 = 솔로 ? client.household.householdExpenses : 생활비항목;
+  const 생활비월 = 솔로 ? input.월생활비 : 생활비합계;
+  const 성격합 = (성격: "고정" | "변동" | "비정기") =>
+    솔로
+      ? client.household.householdExpenses.reduce((n, e) => n + (e.성격 === 성격 ? e.월금액 ?? 0 : 0), 0)
+      : 생활비소계(성격);
 
   return (
     <>
@@ -72,7 +85,7 @@ export default function Information() {
       <AssumptionPanel />
 
       <div className={s.steps}>
-        {탭.map((v, i) => (
+        {탭들.map((v, i) => (
           <button key={v} type="button" onClick={() => set탭(v)} className={v === 탭상태 ? s.active : ""}>
             <b>0{i + 1}</b>
             {v}
@@ -82,6 +95,28 @@ export default function Information() {
 
       {탭상태 === "소득" && (
         <div className={s.grid}>
+          {직접소득 ? (
+            <section className={s.panel}>
+              <Heading tag="INCOME" title={본인 ? `${본인.표시명} — ${본인.직업명 || "소득"}` : "본인 소득"}>
+                <span className={s.badge}>가정 · {input.남편나이}세</span>
+              </Heading>
+              <div className={s.detail}>
+                <span>세전 연소득 (입력)</span>
+                <b>{formatKRW(input.남편직접세전연액)}</b>
+              </div>
+              <div className={s.detail}>
+                <span>세후 연소득 (입력)</span>
+                <b>{formatKRW(input.남편직접세후연액)}</b>
+              </div>
+              <div className={s.detail}>
+                <span>세후 월</span>
+                <b>{formatMan(input.남편직접세후연액 / 12)}</b>
+              </div>
+              <p className={s.note}>
+                세전과 세후는 고객이 넣은 가정값입니다. 직업별 수당표는 적용하지 않습니다.
+              </p>
+            </section>
+          ) : (
           <section className={s.panel}>
             <Heading tag="HUSBAND" title="남편 — 사기업 사무직">
               <span className={s.badge}>{input.남편나이}세 · 직장인</span>
@@ -120,7 +155,9 @@ export default function Information() {
               <b>{formatKRW(소득시작.남편.세전)}</b>
             </div>
           </section>
+          )}
 
+          {교원배우자 && (
           <section className={s.panel}>
             <Heading tag="WIFE" title="아내 — 교사">
               <span className={s.badge}>
@@ -156,6 +193,7 @@ export default function Information() {
               value={formatPct(input.보수인상률2028이후, 2)}
             />
           </section>
+          )}
         </div>
       )}
 
@@ -166,11 +204,17 @@ export default function Information() {
               <Heading tag="ASSETS" title="현재 보유 자산">
                 <span className={s.badge}>{formatKRW(equity.현재금융자산)}</span>
               </Heading>
-              <Row k="남편예금" label="남편 예금" value={formatKRW(input.남편예금)} />
-              <Row k="남편투자자산" label="남편 투자자산 (평가액)" value={formatKRW(input.남편투자자산)} />
-              <Row k="아내예금" label="아내 예금" value={formatKRW(input.아내예금)} />
-              <Row k="아내공제회" label="아내 교직원공제회" value={formatKRW(input.아내공제회)} />
-              <Row k="남편청약저축" label="남편 주택청약종합저축" value={formatKRW(input.남편청약저축)} />
+              <Row k="남편예금" label={솔로 ? "예금" : "남편 예금"} value={formatKRW(input.남편예금)} />
+              <Row k="남편투자자산" label={솔로 ? "투자자산" : "남편 투자자산 (평가액)"} value={formatKRW(input.남편투자자산)} />
+              {!솔로 && <Row k="아내예금" label="아내 예금" value={formatKRW(input.아내예금)} />}
+              {!솔로 && <Row k="아내공제회" label="아내 교직원공제회" value={formatKRW(input.아내공제회)} />}
+              <Row k="남편청약저축" label={솔로 ? "주택청약저축" : "남편 주택청약종합저축"} value={formatKRW(input.남편청약저축)} />
+              {client.household.assets.filter(a => !a.주거투입가능 && a.kind === "기타").map(a => (
+                <div className={s.detail} key={a.assetId}>
+                  <span>{a.label} (즉시 사용 불가)</span>
+                  <b>{formatKRW(a.balance ?? 0)}</b>
+                </div>
+              ))}
               <div className={s.total}>
                 <span>금융자산 합계</span>
                 <b>{formatKRW(equity.현재금융자산)}</b>
@@ -180,6 +224,7 @@ export default function Information() {
 
             <section className={s.panel}>
               <Heading tag="LIABILITIES" title="부채" />
+              {client.household.liabilities.length === 0 ? (
               <div className={s.detail}>
                 <span>
                   현재 부채
@@ -190,10 +235,49 @@ export default function Information() {
                   <StatusBadge status="확인필요" />
                 </b>
               </div>
+              ) : (
+                client.household.liabilities.map(l => (
+                  <div key={l.liabilityId}>
+                    <div className={s.detail}>
+                      <span>{l.label} 잔액</span>
+                      <b>{formatKRW(l.balance ?? 0)}</b>
+                    </div>
+                    <div className={s.detail}>
+                      <span>월 상환액</span>
+                      <b>{formatKRW(l.월납입액 ?? 0)}</b>
+                    </div>
+                    <div className={s.detail}>
+                      <span>이자율</span>
+                      <b style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        {l.이자율 === null ? "미입력" : formatPct(l.이자율, 2)}
+                        {l.이자율 === null && <StatusBadge status="확인필요" />}
+                      </b>
+                    </div>
+                  </div>
+                ))
+              )}
+              {(input.결혼비용 > 0 || input.축의금 > 0 || input.양가증여 > 0) && (
+              <>
               <Heading tag="WEDDING" title="결혼 자금" />
               <Row k="결혼비용" label="결혼 비용" value={formatKRW(input.결혼비용)} />
               <Row k="축의금" label="축의금 순수령" value={formatKRW(input.축의금)} />
               <Row k="양가증여" label="양가 증여 (혼인공제)" value={formatKRW(input.양가증여)} badge={<GiftBadge />} />
+              </>
+              )}
+              {client.household.housing.월세 !== null && client.household.housing.월세 > 0 && (
+                <>
+                  <Heading tag="RENT" title="현재 임대 계약" />
+                  <div className={s.detail}>
+                    <span>보증금 (입력)</span>
+                    <b>{formatKRW(client.household.housing.반전세보증금 ?? 0)}</b>
+                  </div>
+                  <div className={s.detail}>
+                    <span>월세 (입력 · 생활비와 별도)</span>
+                    <b>{formatKRW(client.household.housing.월세)}</b>
+                  </div>
+                  <p className={s.note}>고객이 입력한 현재 계약입니다. 주거 비교의 월세안은 전세가와 전환율로 다시 계산한 시나리오입니다.</p>
+                </>
+              )}
               <Row k="비상자금" label="비상자금 유보" value={formatKRW(input.비상자금)} />
               <div className={s.total}>
                 <span>주거 투입 가능 자기자금</span>
@@ -223,8 +307,8 @@ export default function Information() {
       {탭상태 === "생활비" && (
         <>
           <section className={s.panel}>
-            <Heading tag="MONTHLY EXPENSES" title="결혼 후 월 생활비 — 12대 비목">
-              <span className={s.badge}>{formatMan(생활비합계)}</span>
+            <Heading tag="MONTHLY EXPENSES" title={솔로 ? "월 생활비 — 주거비·부채 상환 제외" : "결혼 후 월 생활비 — 12대 비목"}>
+              <span className={s.badge}>{formatMan(생활비월)}</span>
             </Heading>
             <div className={s.table}>
               <table>
@@ -237,14 +321,14 @@ export default function Information() {
                   </tr>
                 </thead>
                 <tbody>
-                  {생활비항목.map((r) => (
-                    <tr key={`${r.비목}-${r.세부}`}>
+                  {생활비줄.map((r) => (
+                    <tr key={`${r.비목}-${r.세부}-${"id" in r ? r.id : ""}`}>
                       <td>{r.비목}</td>
                       <td>
                         {r.세부}
-                        {r.메모 && <InfoTip label={r.메모} />}
+                        {"메모" in r && r.메모 && <InfoTip label={r.메모} />}
                       </td>
-                      <td>{formatKRW(r.월금액)}</td>
+                      <td>{formatKRW(r.월금액 ?? 0)}</td>
                       <td>{r.성격}</td>
                     </tr>
                   ))}
@@ -259,12 +343,12 @@ export default function Information() {
               {(["고정", "변동", "비정기"] as const).map((t) => (
                 <div className={s.detail} key={t}>
                   <span>{t === "비정기" ? "비정기 지출 월환산" : `${t} 지출`}</span>
-                  <b>{formatKRW(생활비소계(t))}</b>
+                  <b>{formatKRW(성격합(t))}</b>
                 </div>
               ))}
               <div className={s.total}>
                 <span>월 합계</span>
-                <b>{formatKRW(생활비합계)}</b>
+                <b>{formatKRW(생활비월)}</b>
               </div>
               <p className={s.note}>
                 {input.시작연도}년 기준 · 주거비·자녀 양육비 별도 · 물가 {formatPct(input.물가상승률, 0)} 반영
@@ -285,13 +369,13 @@ export default function Information() {
               </div>
               <div className={s.detail}>
                 <span>이 가구 (주거비 제외)</span>
-                <b>{formatKRW(생활비합계)}</b>
+                <b>{formatKRW(생활비월)}</b>
               </div>
               <div className={s.detail}>
                 <span>차이</span>
                 <b className={u.neg}>
-                  +{formatKRW(생활비합계 - 가계동향전체가구월평균소비지출)} (
-                  {formatPct(생활비합계 / 가계동향전체가구월평균소비지출 - 1)})
+                  +{formatKRW(생활비월 - 가계동향전체가구월평균소비지출)} (
+                  {formatPct(생활비월 / 가계동향전체가구월평균소비지출 - 1)})
                 </b>
               </div>
               <p className={s.note}>
@@ -302,7 +386,7 @@ export default function Information() {
         </>
       )}
 
-      {탭상태 === "자녀·육아휴직" && (
+      {탭상태 === "자녀·육아휴직" && 자녀있음 && (
         <div className={s.grid}>
           <section className={s.panel}>
             <Heading tag="CHILDCARE COST" title="자녀 1인당 월 양육비">
@@ -394,6 +478,12 @@ export default function Information() {
                     금액 출처: {goal.source.label}
                     {goal.source.referenceDate ? ` (${goal.source.referenceDate} 기준)` : ""}
                   </small>
+                  {goal.notes && (
+                    <>
+                      <br />
+                      {goal.notes}
+                    </>
+                  )}
                 </p>
               </div>
             ))}
@@ -404,11 +494,11 @@ export default function Information() {
       <section className={s.panel}>
         <Heading tag="TO CONFIRM" title="고객에게 확인해야 할 것">
           <span className={s.badge}>
-            {Object.values(완료).filter(Boolean).length} / {고객확인항목.length}
+            {Object.values(완료).filter(Boolean).length} / {확인항목.length}
           </span>
         </Heading>
         <div className={s.checks}>
-          {고객확인항목.map((c) => (
+          {확인항목.map((c) => (
             <label key={c.id} className={u.toggleRow} style={{ padding: "11px 0", borderBottom: "1px solid #f0f3f8" }}>
               <input
                 type="checkbox"

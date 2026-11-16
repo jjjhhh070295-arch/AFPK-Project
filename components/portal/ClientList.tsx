@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { useClientStore } from './ClientStoreProvider';
+import { 독신예시고객, 독신예시고객ID } from '@/lib/household/single-example';
 import Header from './Header';
 import {
   고객검색,
@@ -38,6 +39,17 @@ export default function ClientList() {
   const [정렬, set정렬] = useState<정렬키>('상담일');
   const [가져온결과, set가져온결과] = useState<string | null>(null);
   const [사례알림, set사례알림] = useState<string | null>(null);
+  const [독신알림, set독신알림] = useState<string | null>(null);
+  const 독신있음 = store.clients.some(c => c.id === 독신예시고객ID);
+
+  async function 독신예시추가() {
+    if (store.clients.some(c => c.id === 독신예시고객ID)) {
+      set독신알림('독신 예시 고객은 이미 목록에 있습니다.');
+      return;
+    }
+    await store.저장(독신예시고객());
+    set독신알림('독신 예시 고객 이도현을 추가했습니다. 기존 고객은 그대로입니다.');
+  }
 
   const data = store.로딩 ? null : { clients: store.clients, error: store.error };
   const 요약들 = useMemo(() => store.clients.map(고객요약만들기), [store.clients]);
@@ -63,9 +75,14 @@ export default function ClientList() {
             <h1>고객과 함께 만드는 내일</h1>
             <p>새로운 고객을 만나고, 진행 중인 재무계획을 이어가세요.</p>
           </div>
-          <Link href="/clients/new" className={s.primary}>
-            ＋ 새 고객 등록
-          </Link>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className={s.secondary} onClick={() => void 독신예시추가()} disabled={독신있음 || store.로딩}>
+              {독신있음 ? '독신 예시 고객 있음' : '독신 예시 고객 추가'}
+            </button>
+            <Link href="/clients/new" className={s.primary}>
+              ＋ 새 고객 등록
+            </Link>
+          </div>
         </div>
 
         {data?.error && (
@@ -90,6 +107,12 @@ export default function ClientList() {
             </button>
           </div>
         )}
+        {독신알림 && (
+          <p className={s.notice} role="status">
+            {독신알림}
+          </p>
+        )}
+
         {가져온결과 && (
           <p className={s.notice} role="status">
             {가져온결과}

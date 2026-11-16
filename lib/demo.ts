@@ -16,4 +16,4 @@ export const DEMO_PATH = '/demo';
 export const DEMO_CLIENT_ID = EXAMPLE_CLIENT_ID;
 export const DEMO_BADGE = '예시 고객 · 읽기 전용 데모';
 export const DEMO_NOTE =
-  '로그인 없이 보는 예시 고객 화면입니다. 값을 바꿔 결과를 확인할 수 있지만 저장되지 않습니다 — 새로고침하면 초기값으로 돌아옵니다.';
+  '로그인 없이 보는 예시 고객 화면입니다. 값을 바꿔 결과를 확인할 수 있지만 저장되지 않습니다 — 새로고침하면 초기값으로 돌아옵니다. 예비부부와 독신 사례를 바꿔 볼 수 있고, 그 전환은 저장된 고객 자료를 읽거나 바꾸지 않습니다.';

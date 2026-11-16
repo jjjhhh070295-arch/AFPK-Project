@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-import { 상담범위 } from "../../lib/data/checklist";
+import { 상담범위, 상담범위목록, 해당확인항목 } from "../../lib/data/checklist";
 import { ruleBasedAdvisor, type AdvisorContext } from "../../lib/advisor";
 import { faq답들 } from "../../lib/household/faq";
 import { 지표표시 } from "../../lib/household/plan-result";
@@ -73,7 +73,7 @@ export default function Chat() {
         <section className={s.panel}>
           <Heading tag="SCOPE" title="상담 범위와 원칙" />
           <div className={s.checks}>
-            {상담범위.범위.map((v) => (
+            {상담범위목록(client.goals).map((v) => (
               <div key={v}>
                 <i />
                 <span>{v}</span>
@@ -174,8 +174,8 @@ export default function Chat() {
       <section className={s.panel}>
         <Heading tag="NEXT" title="다음 단계로" />
         <p className={s.note}>
-          상담 범위를 맞췄으니 2단계에서 소득·자산·생활비 자료를 정리합니다. 현재 부부 금융자산은{" "}
-          <b>{formatKRW(equity.현재금융자산)}</b>이고, 항목별 내역과 아직 확인이 필요한 12가지는 2단계 화면에
+          상담 범위를 맞췄으니 2단계에서 소득·자산·생활비 자료를 정리합니다. 현재 {input.가구인원 < 2 ? "금융자산" : "부부 금융자산"}은{" "}
+          <b>{formatKRW(equity.현재금융자산)}</b>이고, 항목별 내역과 아직 확인이 필요한 {해당확인항목(input.가구인원).length}가지는 2단계 화면에
           있습니다.
         </p>
       </section>
