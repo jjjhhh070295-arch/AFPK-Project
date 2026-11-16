@@ -82,7 +82,7 @@ export default function Dashboard({ go }: { go: (n: number) => void }) {
             {솔로 ? "입니다. 대출 승인 가능 여부가 아닙니다. " : "이고, "}
             자기자금 {formatKRW(equity.합계)}을 넣어도{" "}
             {formatKRW(housing.매수.미해결부족분)}이 부족합니다. <b>주거안별 부담과 10년 현금흐름을 함께 비교해 주세요.</b>{" "}
-            현재 주거안({selected}) 유지와 전체 재무목표는 따로 봅니다. {배분.달성설명}
+            선택한 주거안({selected})과 전체 재무목표는 따로 봅니다. {배분.달성설명}
             {plan.feasibility.선택판정.C?.적자연도.length ? ` 적자 연도 ${plan.feasibility.선택판정.C.적자연도.join("·")}.` : ""}
             {plan.feasibility.선택판정.C?.비상자금필요 ? " 보유 비상자금을 미래 적자에 씁니다." : ""}
           </p>

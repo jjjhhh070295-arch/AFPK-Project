@@ -15,9 +15,12 @@ import { calculateHouseholdPlan } from '../household/plan-result';
 import { 독신예시고객, 독신예시고객ID, 독신예시없으면추가 } from '../household/single-example';
 import { 솔로인가, 월부채상환, 총자산, 가구월생활비 } from '../household/types';
 import { validateInput } from '../client-fields';
+import { 주거안배지 } from '../household/feasibility';
+import { 부족한입력 } from '../household/validate';
 import { 상담범위, 상담범위목록 } from '../data/checklist';
 import { EXAMPLE_CLIENT_ID, migrateStored, serialize } from '../client-migrate';
 import { sampleClient } from '../plan';
+import type { ScenarioKey } from '../calc/housing';
 
 describe('독신 예시 고객', () => {
   const 고객 = 독신예시고객();
@@ -142,4 +145,103 @@ describe('독신 예시 고객', () => {
     const cf = 현금흐름(sampleClient().input);
     expect(cf.시나리오.반전세.첫해월여유).toBe(1495996.3455203753);
   });
+
+  it('연금 미확인만으로 주거안 네 개를 입력 필요로 막지 않는다', () => {
+    const plan = 계획(고객);
+    const 연금 = 고객.household.members[0]?.pensions.find(p => p.kind === '국민연금');
+    expect(연금?.월수령액).toBeNull();
+    expect(연금?.확인방법).toBe('미확인');
+    expect(plan.feasibility.선택).toBe('월세');
+    expect(주거안배지('월세', plan.feasibility.선택)).toBe('선택한 주거안');
+    for (const key of ['전세', '반전세', '매수'] as ScenarioKey[]) {
+      expect(주거안배지(key, plan.feasibility.선택)).toBe('비교안');
+    }
+    for (const key of ['전세', '반전세', '월세', '매수'] as ScenarioKey[]) {
+      const v = plan.feasibility.시나리오[key];
+      expect(v.종합, key).not.toBe('입력필요');
+      expect(v.부족항목.join(' '), key).not.toMatch(/연금/);
+    }
+    expect(plan.feasibility.시나리오.월세.C?.노후.조건부).toBe(true);
+    expect(plan.feasibility.시나리오.월세.C?.노후.충족).toBe(false);
+    expect(plan.feasibility.시나리오.월세.C?.노후.근거).toContain('조건부');
+    expect(plan.feasibility.시나리오.매수.종합).toBe('자금부족');
+    const 요약 = ['전세', '반전세', '월세', '매수'].map(k => `${k}:${plan.feasibility.시나리오[k as ScenarioKey].종합}`).join(' ');
+    expect(요약).toBe('전세:유지가능 반전세:유지가능 월세:유지가능 매수:자금부족');
+    expect(plan.feasibility.시나리오.매수.A.부족액).toBeGreaterThan(0);
+    expect(plan.warnings.some(w => w.code === 'retirement.pension_unknown')).toBe(true);
+    expect(plan.allocation.보기.달성).not.toBe('모두달성');
+    const 부족 = 부족한입력(고객.household);
+    expect(부족.map(v => v.항목)).toEqual(['이도현 연금액']);
+    expect(부족[0]?.영향).toEqual(['노후']);
+    expect(부족.map(v => `${v.항목} ${v.이유}`).join(' ')).not.toMatch(/배우자|자녀|첫째|둘째/);
+  });
+
+  it('생활비가 없으면 임대안만 입력 필요이고 매수 부족액은 남는다', () => {
+    const household = { ...고객.household, householdExpenses: [], 월생활비직접: null };
+    const plan = 계획({ ...고객, household });
+    for (const key of ['전세', '반전세', '월세'] as const) {
+      expect(plan.feasibility.시나리오[key].종합, key).toBe('입력필요');
+      expect(plan.feasibility.시나리오[key].부족항목, key).toContain('가구 월 생활비');
+    }
+    expect(plan.feasibility.시나리오.매수.종합).not.toBe('입력필요');
+    expect(plan.feasibility.시나리오.매수.A.부족액).toBeGreaterThan(0);
+    expect(plan.feasibility.시나리오.매수.부족항목).not.toContain('가구 월 생활비');
+  });
+
+  it('소득이 없으면 그 안이 쓰는 항목만 입력 필요로 적는다', () => {
+    const household = {
+      ...고객.household,
+      members: 고객.household.members.map(m => ({
+        ...m,
+        incomes: m.incomes.map(e => ({ ...e, net: null, gross: null })),
+      })),
+    };
+    const plan = 계획({ ...고객, household });
+    for (const key of ['전세', '반전세', '월세'] as const) {
+      expect(plan.feasibility.시나리오[key].종합, key).toBe('입력필요');
+      expect(plan.feasibility.시나리오[key].부족항목.join(' '), key).toContain('실수령 소득');
+    }
+    expect(plan.feasibility.시나리오.매수.종합).toBe('입력필요');
+    expect(plan.feasibility.시나리오.매수.부족항목.join(' ')).toContain('세전 소득');
+    expect(plan.feasibility.시나리오.매수.부족항목.join(' ')).not.toContain('실수령');
+    expect(plan.feasibility.시나리오.월세.이유.join(' ')).toContain('값을 만들어 채우지 않습니다');
+  });
+
+  it('희망 주택 가격이 없어도 직접 입력한 월세·반전세는 막지 않는다', () => {
+    const household = {
+      ...고객.household,
+      housing: { ...고객.household.housing, 희망매매가: null },
+    };
+    const goals = 고객.goals.map(g => (g.type === 'housing' ? { ...g, targetAmount: null } : g));
+    const plan = 계획({ ...고객, household, goals });
+    expect(plan.feasibility.시나리오.매수.종합).toBe('입력필요');
+    expect(plan.feasibility.시나리오.매수.부족항목).toContain('희망 주택 가격');
+    expect(plan.feasibility.시나리오.전세.종합).toBe('입력필요');
+    expect(plan.feasibility.시나리오.전세.부족항목).toContain('전세 보증금');
+    expect(plan.feasibility.시나리오.월세.종합).not.toBe('입력필요');
+    expect(plan.feasibility.시나리오.반전세.종합).not.toBe('입력필요');
+    expect(plan.feasibility.시나리오.월세.부족항목).not.toContain('희망 주택 가격');
+  });
+
+  it('부부 제출 사례의 선택안과 현금흐름 숫자는 그대로다', () => {
+    const 부부 = sampleClient();
+    const plan = 계획(부부);
+    expect(plan.feasibility.선택).toBe('반전세');
+    expect(plan.feasibility.시나리오.반전세.종합).not.toBe('입력필요');
+    expect(plan.cashflow.첫해월여유).toBe(1_495_996);
+    expect(plan.cashflow.최저월여유).toBe(-624_919);
+    expect(plan.warnings.some(w => w.code === 'retirement.pension_unknown')).toBe(false);
+    expect(plan.retirement.사건.some(e => e.연금확인 === '추정')).toBe(true);
+  });
 });
+
+function 계획(고객레코드: ReturnType<typeof 독신예시고객>) {
+  return calculateHouseholdPlan({
+    clientId: 고객레코드.id,
+    household: 고객레코드.household,
+    goals: 고객레코드.goals,
+    settings: 고객레코드.settings,
+    allocation: 고객레코드.allocation,
+    등록시희망매매가: 고객레코드.initialInput.희망매매가,
+  });
+}

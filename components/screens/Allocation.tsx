@@ -622,7 +622,7 @@ export default function Allocation() {
         className={s.note}
         style={{ marginBottom: 14, borderTop: "none", paddingTop: 0 }}
       >
-        현재 주거안 <b>{selected}</b> 유지 —{" "}
+        선택한 주거안 <b>{selected}</b> —{" "}
         <b style={{ color: plan.feasibility.선택판정.C?.비상자금필요 ? "#90641b" : 판정수준[plan.feasibility.선택판정.종합] === "가능" ? "#1d6b3a" : 판정수준[plan.feasibility.선택판정.종합] === "확인" ? "#90641b" : "#a32b2b" }}>
           {판정라벨[plan.feasibility.선택판정.종합]}
         </b>

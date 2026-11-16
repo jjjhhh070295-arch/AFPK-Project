@@ -21,7 +21,7 @@ import type { ScenarioKey } from "../../lib/calc/housing";
 import { formatEok, formatKRW, formatMan, formatPct } from "../../lib/format";
 import { 공무원기준소득월액 } from "../../lib/data/pension";
 import { 노후생활비참고값, 노후참고생활비 } from "../../lib/household/policy";
-import { 판정라벨, 판정수준 } from "../../lib/household/feasibility";
+import { 주거안배지, 판정라벨, 판정수준 } from "../../lib/household/feasibility";
 import { 임대조건출처 } from "../../lib/household/project";
 import { usePlan } from "../PlanContext";
 import CashflowChart from "../charts/CashflowChart";
@@ -148,9 +148,13 @@ export default function Compare() {
                     v.C
                       ? v.C.노후.부족월적립 === null
                         ? "확인 필요"
-                        : v.C.노후.부족월적립 > 0
-                          ? formatMan(v.C.노후.부족월적립)
-                          : "부족 없음"
+                        : v.C.노후.조건부
+                          ? v.C.노후.부족월적립 > 0
+                            ? `${formatMan(v.C.노후.부족월적립)} · 조건부`
+                            : "조건부 · 확인 필요"
+                          : v.C.노후.부족월적립 > 0
+                            ? formatMan(v.C.노후.부족월적립)
+                            : "부족 없음"
                       : "—",
                   ],
                   ["주요 적자 시점", v.C ? (v.C.적자연도.length > 0 ? `${v.C.적자연도.join("·")}년` : "없음") : "—"],
@@ -190,7 +194,7 @@ export default function Compare() {
                     fontWeight: 700,
                   }}
                 >
-                  현재 주거안 · {판정라벨[v.종합]}
+                  {주거안배지(h.key, selected)} · {판정라벨[v.종합]}
                 </span>
               </p>
               {v.C?.비상자금필요 && (

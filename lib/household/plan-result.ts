@@ -30,7 +30,7 @@ import { 만원라벨 } from '../money';
 import type { PersonaInput } from '../data/persona';
 import { policyProfile, type PolicyProfile } from './policy';
 import { 구성원사건만들기, 가구연금공백, 가구은퇴시작, type 구성원사건 } from './retirement';
-import { 부족한입력, type 부족입력 } from './validate';
+import { 노후계산을막는부족, 부족한입력, type 부족입력 } from './validate';
 import { 노후판정만들기, 실행가능성판정, 판정라벨, type 노후판정, type 실행가능성 } from './feasibility';
 import {
   가구월생활비,
@@ -353,7 +353,8 @@ export function calculateHouseholdPlan(args: 계산입력): PlanResult {
       추가적립필요: 그안결론.추가적립필요,
       연금배분월액: 연금배분,
       연금미확인,
-      입력부족: 입력필요.length > 0,
+      // 연금 미확인만으로 적립액 계산을 비우지 않는다. 나이·소득·생활비가 없을 때만 비운다.
+      입력부족: 노후계산을막는부족(입력필요).length > 0,
     });
   }
   const feasibility = 실행가능성판정({
@@ -364,7 +365,7 @@ export function calculateHouseholdPlan(args: 계산입력): PlanResult {
     세후월소득: 기준연도세후월소득(input),
     선택,
     DSR한도: input.DSR한도,
-    입력부족: 입력필요.length > 0,
+    주거부족: 입력필요,
     비상자금: input.비상자금,
   });
 
